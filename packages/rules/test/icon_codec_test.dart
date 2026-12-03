@@ -101,6 +101,36 @@ void main() {
       expect(decodeIconSnapshot(encodeIconSnapshot(snapshot)), snapshot);
     });
 
+    test('every IconLayerAnimationType index round-trips on wire', () {
+      final base = materializeIcon(legalAssemblies().first).layers[0];
+      for (final type in IconLayerAnimationType.values) {
+        if (type == IconLayerAnimationType.none) continue;
+        final shape = base.copyWith(
+          animation: IconLayerAnimationDescriptor(
+            type: type,
+            durationMs: 400,
+            easing: IconLayerAnimationEasing.easeInOut,
+          ),
+        );
+        final layers = [shape, base, base];
+        final snapshot = IconSnapshot(layers);
+        final decoded = decodeIconSnapshot(encodeIconSnapshot(snapshot));
+        expect(decoded.layers[0].animation.type, type);
+        expect(
+          describeIconShape(decoded.layers[0], layer: 0),
+          contains('anim ${type.name}'),
+        );
+      }
+    });
+
+    test('rejects out-of-range animation type index', () {
+      final vec = List<num>.from(
+        encodeIconSnapshot(materializeIcon(legalAssemblies().first)),
+      );
+      vec[8] = IconLayerAnimationType.values.length;
+      expect(() => decodeIconSnapshot(vec), throwsFormatException);
+    });
+
     test('legacy v2 trailer decodes onto one layer', () {
       final base = materializeIcon(legalAssemblies().first);
       final paintOnly =

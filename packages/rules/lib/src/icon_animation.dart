@@ -1,10 +1,22 @@
 /// Per-layer animation fields on [IconShape] (codec / future playback).
 
 /// How a layer animates over time (`none` = static layer).
+///
+/// Wire index order; [enum.name] is what the admin Icon log prints.
 enum IconLayerAnimationType {
   none,
   pulse,
   rotate,
+  fadeIn,
+  fadeOut,
+  scaleUp,
+  scaleDown,
+  slide,
+  wobble,
+  flip,
+  colorCycle,
+  blurIn,
+  drawOnStroke,
 }
 
 /// Timing curve for one animation cycle on a layer.
