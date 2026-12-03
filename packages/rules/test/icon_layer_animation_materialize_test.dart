@@ -1,0 +1,94 @@
+import 'dart:math';
+
+import 'package:gizmo_rules/gizmo_rules.dart';
+import 'package:test/test.dart';
+
+int _animatedLayerCount(IconSnapshot snapshot) =>
+    snapshot.layers.where((l) => l.animation.isAnimated).length;
+
+int? _animatedLayerIndex(IconSnapshot snapshot) {
+  for (var i = 0; i < 3; i++) {
+    if (snapshot.layers[i].animation.isAnimated) return i;
+  }
+  return null;
+}
+
+void main() {
+  group('materialize random layer animation', () {
+    test('every catalog icon has exactly one animated layer', () {
+      for (final assembly in legalAssemblies()) {
+        final snapshot = materializeIcon(assembly);
+        expect(_animatedLayerCount(snapshot), 1);
+        for (final layer in snapshot.layers) {
+          if (!layer.animation.isAnimated) {
+            expect(layer.animation, IconLayerAnimationDescriptor.none);
+          } else {
+            expect(layer.animation.durationMs, inInclusiveRange(400, 2000));
+          }
+        }
+      }
+    });
+
+    test('same assembly materializes to identical animation', () {
+      for (final assembly in legalAssemblies().take(40)) {
+        expect(materializeIcon(assembly), materializeIcon(assembly));
+      }
+    });
+
+    test('layer index varies across catalog', () {
+      final hits = {0: 0, 1: 0, 2: 0};
+      for (final assembly in legalAssemblies()) {
+        final index = _animatedLayerIndex(materializeIcon(assembly))!;
+        hits[index] = hits[index]! + 1;
+      }
+      expect(hits.values.every((c) => c > 0), isTrue,
+          reason: 'expected each layer 0–2 animated at least once');
+    });
+
+    test('animated types vary across catalog', () {
+      final types = <IconLayerAnimationType>{};
+      for (final assembly in legalAssemblies()) {
+        final index = _animatedLayerIndex(materializeIcon(assembly))!;
+        types.add(materializeIcon(assembly).layers[index].animation.type);
+      }
+      expect(types.length, greaterThan(3),
+          reason: 'catalog should hit multiple animation types');
+    });
+
+    test('applySingleRandomLayerAnimation respects rng', () {
+      const layers = [
+        IconShape(
+          kind: IconShapeKind.circle,
+          radius: 10,
+          rotation: 0,
+          color: ColorId.red,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.square,
+          radius: 8,
+          rotation: 0,
+          color: ColorId.blue,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.triangle,
+          radius: 6,
+          rotation: 0,
+          color: ColorId.teal,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+      ];
+      final a = applySingleRandomLayerAnimation(layers, Random(1));
+      final b = applySingleRandomLayerAnimation(layers, Random(1));
+      expect(a, b);
+      expect(_animatedLayerCount(IconSnapshot(a)), 1);
+    });
+  });
+}
