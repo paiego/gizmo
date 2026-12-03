@@ -22,62 +22,103 @@ void main() {
 
   group('icon snapshot codec v1 compat', () {
     test('v1 vectors decode without animation', () {
-      final rng = Random(99);
-      Assembly? picked;
-      for (final assembly in legalAssemblies()) {
-        if (rng.nextBool()) {
-          picked = assembly;
-          break;
-        }
-      }
-      picked ??= legalAssemblies().first;
-      final snapshot = materializeIcon(picked);
-      final v1 = <num>[
-        1,
-        ...encodeIconSnapshot(snapshot).skip(1).take(21),
-      ];
-      expect(v1.length, 22);
+      final snapshot = materializeIcon(legalAssemblies().first);
+      final paintOnly = snapshot.layers
+          .expand((layer) => encodeIconShape(layer))
+          .toList();
+      final v1 = <num>[1, ...paintOnly];
+      expect(v1.length, _iconSnapshotV1Length);
       final decoded = decodeIconSnapshot(v1);
-      expect(decoded.layerAnimation, isNull);
       expect(decoded, snapshot);
+      for (final layer in decoded.layers) {
+        expect(layer.animation, IconLayerAnimationDescriptor.none);
+      }
     });
   });
 
   group('icon layer animation codec', () {
-    test('none sentinel round-trip', () {
+    test('materialized icons encode with animation none on every layer', () {
       final snapshot = materializeIcon(legalAssemblies().first);
-      expect(
-        decodeIconSnapshot(encodeIconSnapshot(snapshot)),
-        snapshot,
-      );
       final vec = encodeIconSnapshot(snapshot);
-      expect(vec.length, 26);
-      expect(vec[22], iconLayerAnimationNone);
-    });
-
-    test('each layer index round-trips', () {
-      final base = materializeIcon(legalAssemblies().first);
+      expect(vec.length, _iconSnapshotV3Length);
+      expect(vec.first, 3);
       for (var layer = 0; layer < 3; layer++) {
-        final animated = IconSnapshot(
-          base.layers,
-          layerAnimation: IconLayerAnimation(
-            layerIndex: layer,
-            type: layer.isEven
-                ? IconLayerAnimationType.pulse
-                : IconLayerAnimationType.rotate,
-            durationMs: 800 + layer * 100,
-            easing: IconLayerAnimationEasing.values[layer],
-          ),
-        );
-        expect(decodeIconSnapshot(encodeIconSnapshot(animated)), animated);
+        final base = 1 + layer * iconLayerWireFieldCount;
+        expect(vec[base + 7], IconLayerAnimationType.none.index);
       }
+      expect(decodeIconSnapshot(encodeIconSnapshot(snapshot)), snapshot);
     });
 
-    test('reject invalid animated layer index', () {
-      final base = encodeIconSnapshot(materializeIcon(legalAssemblies().first));
-      final bad = List<num>.from(base);
-      bad[22] = 3;
-      expect(() => decodeIconSnapshot(bad), throwsFormatException);
+    test('multiple layers animate independently', () {
+      final base = materializeIcon(legalAssemblies().first);
+      final layers = [
+        base.layers[0].copyWith(
+          animation: const IconLayerAnimationDescriptor(
+            type: IconLayerAnimationType.pulse,
+            durationMs: 600,
+            easing: IconLayerAnimationEasing.easeIn,
+          ),
+        ),
+        base.layers[1].copyWith(
+          animation: const IconLayerAnimationDescriptor(
+            type: IconLayerAnimationType.rotate,
+            durationMs: 1200,
+            easing: IconLayerAnimationEasing.linear,
+          ),
+        ),
+        base.layers[2].copyWith(
+          animation: const IconLayerAnimationDescriptor(
+            type: IconLayerAnimationType.none,
+          ),
+        ),
+      ];
+      final snapshot = IconSnapshot(layers);
+      final vec = encodeIconSnapshot(snapshot);
+      expect(vec[1 + 7], IconLayerAnimationType.pulse.index);
+      expect(vec[1 + 10 + 7], IconLayerAnimationType.rotate.index);
+      expect(vec[1 + 20 + 7], IconLayerAnimationType.none.index);
+      expect(decodeIconSnapshot(vec), snapshot);
+    });
+
+    test('all three layers can animate at once', () {
+      final base = materializeIcon(legalAssemblies().first);
+      final types = [
+        IconLayerAnimationType.pulse,
+        IconLayerAnimationType.rotate,
+        IconLayerAnimationType.pulse,
+      ];
+      final layers = [
+        for (var i = 0; i < 3; i++)
+          base.layers[i].copyWith(
+            animation: IconLayerAnimationDescriptor(
+              type: types[i],
+              durationMs: 500 + i * 50,
+              easing: IconLayerAnimationEasing.values[i],
+            ),
+          ),
+      ];
+      final snapshot = IconSnapshot(layers);
+      expect(decodeIconSnapshot(encodeIconSnapshot(snapshot)), snapshot);
+    });
+
+    test('legacy v2 trailer decodes onto one layer', () {
+      final base = materializeIcon(legalAssemblies().first);
+      final paintOnly =
+          base.layers.expand((layer) => encodeIconShape(layer)).toList();
+      final v2 = <num>[
+        2,
+        ...paintOnly,
+        1,
+        1,
+        900,
+        IconLayerAnimationEasing.easeOut.index,
+      ];
+      expect(v2.length, _iconSnapshotV2Length);
+      final decoded = decodeIconSnapshot(v2);
+      expect(decoded.layers[0].animation.isAnimated, isFalse);
+      expect(decoded.layers[1].animation.type, IconLayerAnimationType.rotate);
+      expect(decoded.layers[1].animation.durationMs, 900);
+      expect(decoded.layers[2].animation.isAnimated, isFalse);
     });
   });
 
@@ -137,3 +178,7 @@ void main() {
     });
   });
 }
+
+const _iconSnapshotV1Length = 22;
+const _iconSnapshotV2Length = 26;
+const _iconSnapshotV3Length = 31;

@@ -79,6 +79,7 @@ class IconShape {
     required this.paint,
     required this.thickness,
     required this.points,
+    this.animation = IconLayerAnimationDescriptor.none,
   });
 
   final IconShapeKind kind;
@@ -88,6 +89,7 @@ class IconShape {
   final IconPaint paint;
   final double thickness;
   final int points;
+  final IconLayerAnimationDescriptor animation;
 
   IconShape copyWith({
     IconShapeKind? kind,
@@ -97,6 +99,7 @@ class IconShape {
     IconPaint? paint,
     double? thickness,
     int? points,
+    IconLayerAnimationDescriptor? animation,
   }) {
     return IconShape(
       kind: kind ?? this.kind,
@@ -106,6 +109,7 @@ class IconShape {
       paint: paint ?? this.paint,
       thickness: thickness ?? this.thickness,
       points: points ?? this.points,
+      animation: animation ?? this.animation,
     );
   }
 
@@ -118,7 +122,8 @@ class IconShape {
       other.color == color &&
       other.paint == paint &&
       other.thickness == thickness &&
-      other.points == points;
+      other.points == points &&
+      other.animation == animation;
 
   @override
   int get hashCode => Object.hash(
@@ -129,34 +134,23 @@ class IconShape {
         paint,
         thickness,
         points,
+        animation,
       );
 }
 
 /// Frozen painted icon: three layers, back to front.
 class IconSnapshot {
-  const IconSnapshot(
-    this.layers, {
-    this.layerAnimation,
-  })  : assert(layers.length == 3),
-        assert(
-          layerAnimation == null ||
-              (layerAnimation!.layerIndex >= 0 &&
-                  layerAnimation!.layerIndex <= 2),
-        );
+  const IconSnapshot(this.layers) : assert(layers.length == 3);
 
   final List<IconShape> layers;
-
-  /// At most one layer (0–2) may carry an animation descriptor.
-  final IconLayerAnimation? layerAnimation;
 
   @override
   bool operator ==(Object other) =>
       other is IconSnapshot &&
-      _layersEqual(layers, other.layers) &&
-      other.layerAnimation == layerAnimation;
+      _layersEqual(layers, other.layers);
 
   @override
-  int get hashCode => Object.hashAll([...layers, layerAnimation]);
+  int get hashCode => Object.hashAll(layers);
 
   IconSnapshot copyLayer(
     int index,
@@ -164,7 +158,7 @@ class IconSnapshot {
   ) {
     final copy = List<IconShape>.from(layers);
     copy[index] = update(copy[index]);
-    return IconSnapshot(copy, layerAnimation: layerAnimation);
+    return IconSnapshot(copy);
   }
 }
 

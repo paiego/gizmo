@@ -1,14 +1,13 @@
-/// Layer animation descriptor for [IconSnapshot] (codec / future playback).
-///
-/// Exactly one layer (0 back, 1 mid, 2 front) may be animated per snapshot.
+/// Per-layer animation fields on [IconShape] (codec / future playback).
 
-/// How an animated layer moves over time.
+/// How a layer animates over time (`none` = static layer).
 enum IconLayerAnimationType {
+  none,
   pulse,
   rotate,
 }
 
-/// Timing curve for a layer animation cycle.
+/// Timing curve for one animation cycle on a layer.
 enum IconLayerAnimationEasing {
   linear,
   easeIn,
@@ -16,34 +15,42 @@ enum IconLayerAnimationEasing {
   easeInOut,
 }
 
-/// Sentinel for [IconLayerAnimation.layerIndex] in wire vectors when absent.
-const int iconLayerAnimationNone = -1;
+/// Animation descriptor stored on each [IconShape] (indices +7..+9 in the wire).
+class IconLayerAnimationDescriptor {
+  const IconLayerAnimationDescriptor({
+    this.type = IconLayerAnimationType.none,
+    this.durationMs = 0,
+    this.easing = IconLayerAnimationEasing.linear,
+  });
 
-/// Animation on a single icon layer (index 0, 1, or 2 only).
-class IconLayerAnimation {
-  const IconLayerAnimation({
-    required this.layerIndex,
-    required this.type,
-    required this.durationMs,
-    required this.easing,
-  }) : assert(layerIndex >= 0 && layerIndex <= 2);
+  static const none = IconLayerAnimationDescriptor();
 
-  /// Back (0), mid (1), or front (2).
-  final int layerIndex;
   final IconLayerAnimationType type;
-
-  /// One animation cycle length in milliseconds.
   final int durationMs;
   final IconLayerAnimationEasing easing;
 
+  bool get isAnimated => type != IconLayerAnimationType.none;
+
   @override
   bool operator ==(Object other) =>
-      other is IconLayerAnimation &&
-      other.layerIndex == layerIndex &&
+      other is IconLayerAnimationDescriptor &&
       other.type == type &&
       other.durationMs == durationMs &&
       other.easing == easing;
 
   @override
-  int get hashCode => Object.hash(layerIndex, type, durationMs, easing);
+  int get hashCode => Object.hash(type, durationMs, easing);
 }
+
+/// Paint-only field count before animation fields on the wire (v1 layers).
+const int iconShapePaintFieldCount = 7;
+
+/// Animation fields appended per layer on v3+ vectors.
+const int iconLayerAnimationWireFieldCount = 3;
+
+/// Total per-layer field count on v3+ snapshot vectors.
+const int iconLayerWireFieldCount =
+    iconShapePaintFieldCount + iconLayerAnimationWireFieldCount;
+
+/// Deprecated v2 trailer: animated layer index when no per-layer fields.
+const int iconLayerAnimationLegacyNone = -1;

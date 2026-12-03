@@ -3,26 +3,23 @@ import 'icon_animation.dart';
 import 'icon_shapes.dart';
 
 /// Wire format version for [encodeAssembly], [encodeIconSnapshot], etc.
-const int iconCodecVersion = 2;
+const int iconCodecVersion = 3;
 
 /// Oldest snapshot/assembly vectors this decoder accepts.
 const int iconCodecMinVersion = 1;
 
 const int _assemblyFieldCount = 6;
-const int _shapeFieldCount = 7;
 const int _snapshotLayerCount = 3;
-const int _animationFieldCount = 4;
+const int _legacyV2TrailerFieldCount = 4;
 
-/// Layer index + type + duration + easing trailing an [IconSnapshot] on v2+.
-const int iconSnapshotLayerFieldCount = _shapeFieldCount;
-
-int get _snapshotLayersPayloadLength =>
-    _snapshotLayerCount * _shapeFieldCount;
-
-int get _iconSnapshotV1Length => 1 + _snapshotLayersPayloadLength;
+int get _iconSnapshotV1Length =>
+    1 + _snapshotLayerCount * iconShapePaintFieldCount;
 
 int get _iconSnapshotV2Length =>
-    _iconSnapshotV1Length + _animationFieldCount;
+    _iconSnapshotV1Length + _legacyV2TrailerFieldCount;
+
+int get _iconSnapshotV3Length =>
+    1 + _snapshotLayerCount * iconLayerWireFieldCount;
 
 /// Ordered numeric fields for [assembly] (starts with [iconCodecVersion]).
 List<num> encodeAssembly(Assembly assembly) {
@@ -54,71 +51,22 @@ Assembly decodeAssembly(List<num> vector) {
   );
 }
 
-/// One layer's paint geometry (no leading version).
-List<num> encodeIconShape(IconShape shape) {
+List<num> _encodeAnimationFields(IconLayerAnimationDescriptor animation) {
   return [
-    shape.kind.index,
-    shape.radius,
-    shape.rotation,
-    shape.color.index,
-    shape.paint.index,
-    shape.thickness,
-    shape.points,
-  ];
-}
-
-IconShape decodeIconShape(List<num> vector, {int offset = 0}) {
-  if (vector.length < offset + _shapeFieldCount) {
-    throw FormatException(
-      'IconShape needs $_shapeFieldCount values at offset $offset.',
-    );
-  }
-  return IconShape(
-    kind: IconShapeKind.values[vector[offset].toInt()],
-    radius: vector[offset + 1].toDouble(),
-    rotation: vector[offset + 2].toDouble(),
-    color: ColorId.values[vector[offset + 3].toInt()],
-    paint: IconPaint.values[vector[offset + 4].toInt()],
-    thickness: vector[offset + 5].toDouble(),
-    points: vector[offset + 6].toInt(),
-  );
-}
-
-List<num> _encodeAnimationTrailer(IconLayerAnimation? animation) {
-  if (animation == null) {
-    return [
-      iconLayerAnimationNone,
-      0,
-      0,
-      IconLayerAnimationEasing.linear.index,
-    ];
-  }
-  return [
-    animation.layerIndex,
     animation.type.index,
     animation.durationMs,
     animation.easing.index,
   ];
 }
 
-IconLayerAnimation? _decodeAnimationTrailer(List<num> vector, int offset) {
-  if (vector.length < offset + _animationFieldCount) {
-    return null;
-  }
-  final layerIndex = vector[offset].toInt();
-  if (layerIndex == iconLayerAnimationNone) {
-    return null;
-  }
-  if (layerIndex < 0 || layerIndex > 2) {
-    throw FormatException(
-      'Animated layer index must be -1 or 0..2, got $layerIndex.',
-    );
-  }
-  final typeIndex = vector[offset + 1].toInt();
-  final durationMs = vector[offset + 2].toInt();
-  final easingIndex = vector[offset + 3].toInt();
-  if (typeIndex < 0 ||
-      typeIndex >= IconLayerAnimationType.values.length) {
+IconLayerAnimationDescriptor _decodeAnimationFields(
+  List<num> vector,
+  int offset,
+) {
+  final typeIndex = vector[offset].toInt();
+  final durationMs = vector[offset + 1].toInt();
+  final easingIndex = vector[offset + 2].toInt();
+  if (typeIndex < 0 || typeIndex >= IconLayerAnimationType.values.length) {
     throw FormatException('Invalid animation type index $typeIndex.');
   }
   if (durationMs < 0) {
@@ -128,60 +76,162 @@ IconLayerAnimation? _decodeAnimationTrailer(List<num> vector, int offset) {
       easingIndex >= IconLayerAnimationEasing.values.length) {
     throw FormatException('Invalid animation easing index $easingIndex.');
   }
-  return IconLayerAnimation(
-    layerIndex: layerIndex,
+  return IconLayerAnimationDescriptor(
     type: IconLayerAnimationType.values[typeIndex],
     durationMs: durationMs,
     easing: IconLayerAnimationEasing.values[easingIndex],
   );
 }
 
+/// One layer on the wire (v3): seven paint fields + three animation fields.
+List<num> encodeIconLayer(IconShape shape) {
+  return [
+    shape.kind.index,
+    shape.radius,
+    shape.rotation,
+    shape.color.index,
+    shape.paint.index,
+    shape.thickness,
+    shape.points,
+    ..._encodeAnimationFields(shape.animation),
+  ];
+}
+
+/// Back-compat alias for payloads that only serialize paint (v1 layers).
+List<num> encodeIconShape(IconShape shape) =>
+    encodeIconLayer(shape).take(iconShapePaintFieldCount).toList();
+
+IconShape decodeIconLayer(
+  List<num> vector, {
+  required int offset,
+  required int layerFieldCount,
+}) {
+  if (vector.length < offset + layerFieldCount) {
+    throw FormatException(
+      'Icon layer needs $layerFieldCount values at offset $offset.',
+    );
+  }
+  final shape = IconShape(
+    kind: IconShapeKind.values[vector[offset].toInt()],
+    radius: vector[offset + 1].toDouble(),
+    rotation: vector[offset + 2].toDouble(),
+    color: ColorId.values[vector[offset + 3].toInt()],
+    paint: IconPaint.values[vector[offset + 4].toInt()],
+    thickness: vector[offset + 5].toDouble(),
+    points: vector[offset + 6].toInt(),
+    animation: layerFieldCount >= iconLayerWireFieldCount
+        ? _decodeAnimationFields(
+            vector,
+            offset + iconShapePaintFieldCount,
+          )
+        : IconLayerAnimationDescriptor.none,
+  );
+  return shape;
+}
+
+IconShape decodeIconShape(List<num> vector, {int offset = 0}) {
+  return decodeIconLayer(
+    vector,
+    offset: offset,
+    layerFieldCount: iconShapePaintFieldCount,
+  );
+}
+
+List<IconShape> _decodeLegacyV2Trailer(List<IconShape> layers, List<num> vector) {
+  final trailerOffset = 1 + _snapshotLayerCount * iconShapePaintFieldCount;
+  final layerIndex = vector[trailerOffset].toInt();
+  if (layerIndex == iconLayerAnimationLegacyNone) {
+    return layers;
+  }
+  if (layerIndex < 0 || layerIndex > 2) {
+    throw FormatException(
+      'Legacy v2 animated layer index must be -1 or 0..2, got $layerIndex.',
+    );
+  }
+  // Legacy v2 used pulse/rotate only (no none in type index).
+  final legacyTypeIndex = vector[trailerOffset + 1].toInt();
+  final durationMs = vector[trailerOffset + 2].toInt();
+  final easingIndex = vector[trailerOffset + 3].toInt();
+  final legacyType = legacyTypeIndex == 0
+      ? IconLayerAnimationType.pulse
+      : IconLayerAnimationType.rotate;
+  final easing = easingIndex >= 0 &&
+          easingIndex < IconLayerAnimationEasing.values.length
+      ? IconLayerAnimationEasing.values[easingIndex]
+      : IconLayerAnimationEasing.linear;
+  final copy = List<IconShape>.from(layers);
+  copy[layerIndex] = copy[layerIndex].copyWith(
+    animation: IconLayerAnimationDescriptor(
+      type: legacyType,
+      durationMs: durationMs,
+      easing: easing,
+    ),
+  );
+  return copy;
+}
+
 /// Frozen paint for three layers (starts with [iconCodecVersion]).
 ///
-/// v2 vectors append four animation fields after the three layers:
-/// animated layer index (`-1` = none, else `0` back / `1` mid / `2` front),
-/// [IconLayerAnimationType] index, duration ms, [IconLayerAnimationEasing] index.
+/// v3: each layer is [iconLayerWireFieldCount] fields (paint + animation).
+/// v1: 7 paint fields per layer, all animations `none`.
+/// v2 (legacy branch): v1 layers + 4-field snapshot trailer → one animated layer.
 List<num> encodeIconSnapshot(IconSnapshot snapshot) {
   final out = <num>[iconCodecVersion];
   for (final layer in snapshot.layers) {
-    out.addAll(encodeIconShape(layer));
+    out.addAll(encodeIconLayer(layer));
   }
-  out.addAll(_encodeAnimationTrailer(snapshot.layerAnimation));
   return out;
 }
 
 IconSnapshot decodeIconSnapshot(List<num> vector) {
   final version = _readVersion(vector);
-  final v1Needed = _iconSnapshotV1Length;
-  if (vector.length < v1Needed) {
+  if (vector.length < _iconSnapshotV1Length) {
     throw FormatException(
-      'IconSnapshot vector needs at least $v1Needed values, got ${vector.length}.',
+      'IconSnapshot vector needs at least $_iconSnapshotV1Length values, got ${vector.length}.',
     );
   }
+
+  if (version >= 3) {
+    if (vector.length != _iconSnapshotV3Length) {
+      throw FormatException(
+        'IconSnapshot v3 vector needs $_iconSnapshotV3Length values, got ${vector.length}.',
+      );
+    }
+    final layers = <IconShape>[
+      for (var layer = 0; layer < _snapshotLayerCount; layer++)
+        decodeIconLayer(
+          vector,
+          offset: 1 + layer * iconLayerWireFieldCount,
+          layerFieldCount: iconLayerWireFieldCount,
+        ),
+    ];
+    return IconSnapshot(layers);
+  }
+
   final layers = <IconShape>[
     for (var layer = 0; layer < _snapshotLayerCount; layer++)
-      decodeIconShape(
+      decodeIconLayer(
         vector,
-        offset: 1 + layer * _shapeFieldCount,
+        offset: 1 + layer * iconShapePaintFieldCount,
+        layerFieldCount: iconShapePaintFieldCount,
       ),
   ];
-  IconLayerAnimation? layerAnimation;
-  if (version >= 2) {
-    if (vector.length < _iconSnapshotV2Length) {
+
+  if (version == 2) {
+    if (vector.length != _iconSnapshotV2Length) {
       throw FormatException(
         'IconSnapshot v2 vector needs $_iconSnapshotV2Length values, got ${vector.length}.',
       );
     }
-    layerAnimation = _decodeAnimationTrailer(
-      vector,
-      1 + _snapshotLayersPayloadLength,
-    );
-  } else if (vector.length > v1Needed) {
+    return IconSnapshot(_decodeLegacyV2Trailer(layers, vector));
+  }
+
+  if (vector.length != _iconSnapshotV1Length) {
     throw FormatException(
-      'IconSnapshot v1 vector must be exactly $v1Needed values, got ${vector.length}.',
+      'IconSnapshot v1 vector must be exactly $_iconSnapshotV1Length values, got ${vector.length}.',
     );
   }
-  return IconSnapshot(layers, layerAnimation: layerAnimation);
+  return IconSnapshot(layers);
 }
 
 /// Assembly + appearance + optional single-diff tag for admin logs.
@@ -229,9 +279,10 @@ String describeAssembly(Assembly assembly) {
       '${assembly.hole.name} · ${assembly.color.name} · ${assembly.pulse.name}';
 }
 
-String describeIconLayerAnimation(IconLayerAnimation animation) {
-  return 'anim L${animation.layerIndex} ${animation.type.name} '
-      '${animation.durationMs}ms ${animation.easing.name}';
+String describeIconLayerAnimation(IconLayerAnimationDescriptor animation) {
+  if (!animation.isAnimated) return '';
+  return 'anim ${animation.type.name} ${animation.durationMs}ms '
+      '${animation.easing.name}';
 }
 
 String describeIconShape(IconShape shape, {required int layer}) {
@@ -244,8 +295,10 @@ String describeIconShape(IconShape shape, {required int layer}) {
       ? ', thick ${shape.thickness.toStringAsFixed(3)}'
       : '';
   final pts = shape.kind == IconShapeKind.star ? ', pts ${shape.points}' : '';
+  final anim = describeIconLayerAnimation(shape.animation);
+  final animSuffix = anim.isEmpty ? '' : ', $anim';
   return 'L$layer $kind r=${shape.radius.toStringAsFixed(3)} '
-      '${shape.color.name} $paint$rot$thick$pts';
+      '${shape.color.name} $paint$rot$thick$pts$animSuffix';
 }
 
 String describeIconSnapshot(IconSnapshot snapshot) {
@@ -253,10 +306,6 @@ String describeIconSnapshot(IconSnapshot snapshot) {
     for (var i = 0; i < snapshot.layers.length; i++)
       describeIconShape(snapshot.layers[i], layer: i),
   ];
-  final anim = snapshot.layerAnimation;
-  if (anim != null) {
-    parts.add(describeIconLayerAnimation(anim));
-  }
   return parts.join(' | ');
 }
 
