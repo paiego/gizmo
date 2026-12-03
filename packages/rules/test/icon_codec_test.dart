@@ -20,6 +20,67 @@ void main() {
     });
   });
 
+  group('icon snapshot codec v1 compat', () {
+    test('v1 vectors decode without animation', () {
+      final rng = Random(99);
+      Assembly? picked;
+      for (final assembly in legalAssemblies()) {
+        if (rng.nextBool()) {
+          picked = assembly;
+          break;
+        }
+      }
+      picked ??= legalAssemblies().first;
+      final snapshot = materializeIcon(picked);
+      final v1 = <num>[
+        1,
+        ...encodeIconSnapshot(snapshot).skip(1).take(21),
+      ];
+      expect(v1.length, 22);
+      final decoded = decodeIconSnapshot(v1);
+      expect(decoded.layerAnimation, isNull);
+      expect(decoded, snapshot);
+    });
+  });
+
+  group('icon layer animation codec', () {
+    test('none sentinel round-trip', () {
+      final snapshot = materializeIcon(legalAssemblies().first);
+      expect(
+        decodeIconSnapshot(encodeIconSnapshot(snapshot)),
+        snapshot,
+      );
+      final vec = encodeIconSnapshot(snapshot);
+      expect(vec.length, 26);
+      expect(vec[22], iconLayerAnimationNone);
+    });
+
+    test('each layer index round-trips', () {
+      final base = materializeIcon(legalAssemblies().first);
+      for (var layer = 0; layer < 3; layer++) {
+        final animated = IconSnapshot(
+          base.layers,
+          layerAnimation: IconLayerAnimation(
+            layerIndex: layer,
+            type: layer.isEven
+                ? IconLayerAnimationType.pulse
+                : IconLayerAnimationType.rotate,
+            durationMs: 800 + layer * 100,
+            easing: IconLayerAnimationEasing.values[layer],
+          ),
+        );
+        expect(decodeIconSnapshot(encodeIconSnapshot(animated)), animated);
+      }
+    });
+
+    test('reject invalid animated layer index', () {
+      final base = encodeIconSnapshot(materializeIcon(legalAssemblies().first));
+      final bad = List<num>.from(base);
+      bad[22] = 3;
+      expect(() => decodeIconSnapshot(bad), throwsFormatException);
+    });
+  });
+
   group('icon snapshot codec', () {
     test('encode decode round-trip', () {
       final rng = Random(42);

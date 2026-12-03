@@ -1,12 +1,28 @@
 import 'grammar.dart';
+import 'icon_animation.dart';
 import 'icon_shapes.dart';
 
 /// Wire format version for [encodeAssembly], [encodeIconSnapshot], etc.
-const int iconCodecVersion = 1;
+const int iconCodecVersion = 2;
+
+/// Oldest snapshot/assembly vectors this decoder accepts.
+const int iconCodecMinVersion = 1;
 
 const int _assemblyFieldCount = 6;
 const int _shapeFieldCount = 7;
 const int _snapshotLayerCount = 3;
+const int _animationFieldCount = 4;
+
+/// Layer index + type + duration + easing trailing an [IconSnapshot] on v2+.
+const int iconSnapshotLayerFieldCount = _shapeFieldCount;
+
+int get _snapshotLayersPayloadLength =>
+    _snapshotLayerCount * _shapeFieldCount;
+
+int get _iconSnapshotV1Length => 1 + _snapshotLayersPayloadLength;
+
+int get _iconSnapshotV2Length =>
+    _iconSnapshotV1Length + _animationFieldCount;
 
 /// Ordered numeric fields for [assembly] (starts with [iconCodecVersion]).
 List<num> encodeAssembly(Assembly assembly) {
@@ -68,21 +84,78 @@ IconShape decodeIconShape(List<num> vector, {int offset = 0}) {
   );
 }
 
+List<num> _encodeAnimationTrailer(IconLayerAnimation? animation) {
+  if (animation == null) {
+    return [
+      iconLayerAnimationNone,
+      0,
+      0,
+      IconLayerAnimationEasing.linear.index,
+    ];
+  }
+  return [
+    animation.layerIndex,
+    animation.type.index,
+    animation.durationMs,
+    animation.easing.index,
+  ];
+}
+
+IconLayerAnimation? _decodeAnimationTrailer(List<num> vector, int offset) {
+  if (vector.length < offset + _animationFieldCount) {
+    return null;
+  }
+  final layerIndex = vector[offset].toInt();
+  if (layerIndex == iconLayerAnimationNone) {
+    return null;
+  }
+  if (layerIndex < 0 || layerIndex > 2) {
+    throw FormatException(
+      'Animated layer index must be -1 or 0..2, got $layerIndex.',
+    );
+  }
+  final typeIndex = vector[offset + 1].toInt();
+  final durationMs = vector[offset + 2].toInt();
+  final easingIndex = vector[offset + 3].toInt();
+  if (typeIndex < 0 ||
+      typeIndex >= IconLayerAnimationType.values.length) {
+    throw FormatException('Invalid animation type index $typeIndex.');
+  }
+  if (durationMs < 0) {
+    throw FormatException('Animation duration must be non-negative.');
+  }
+  if (easingIndex < 0 ||
+      easingIndex >= IconLayerAnimationEasing.values.length) {
+    throw FormatException('Invalid animation easing index $easingIndex.');
+  }
+  return IconLayerAnimation(
+    layerIndex: layerIndex,
+    type: IconLayerAnimationType.values[typeIndex],
+    durationMs: durationMs,
+    easing: IconLayerAnimationEasing.values[easingIndex],
+  );
+}
+
 /// Frozen paint for three layers (starts with [iconCodecVersion]).
+///
+/// v2 vectors append four animation fields after the three layers:
+/// animated layer index (`-1` = none, else `0` back / `1` mid / `2` front),
+/// [IconLayerAnimationType] index, duration ms, [IconLayerAnimationEasing] index.
 List<num> encodeIconSnapshot(IconSnapshot snapshot) {
   final out = <num>[iconCodecVersion];
   for (final layer in snapshot.layers) {
     out.addAll(encodeIconShape(layer));
   }
+  out.addAll(_encodeAnimationTrailer(snapshot.layerAnimation));
   return out;
 }
 
 IconSnapshot decodeIconSnapshot(List<num> vector) {
-  _expectVersion(vector);
-  const needed = 1 + _snapshotLayerCount * _shapeFieldCount;
-  if (vector.length < needed) {
+  final version = _readVersion(vector);
+  final v1Needed = _iconSnapshotV1Length;
+  if (vector.length < v1Needed) {
     throw FormatException(
-      'IconSnapshot vector needs $needed values, got ${vector.length}.',
+      'IconSnapshot vector needs at least $v1Needed values, got ${vector.length}.',
     );
   }
   final layers = <IconShape>[
@@ -92,7 +165,23 @@ IconSnapshot decodeIconSnapshot(List<num> vector) {
         offset: 1 + layer * _shapeFieldCount,
       ),
   ];
-  return IconSnapshot(layers);
+  IconLayerAnimation? layerAnimation;
+  if (version >= 2) {
+    if (vector.length < _iconSnapshotV2Length) {
+      throw FormatException(
+        'IconSnapshot v2 vector needs $_iconSnapshotV2Length values, got ${vector.length}.',
+      );
+    }
+    layerAnimation = _decodeAnimationTrailer(
+      vector,
+      1 + _snapshotLayersPayloadLength,
+    );
+  } else if (vector.length > v1Needed) {
+    throw FormatException(
+      'IconSnapshot v1 vector must be exactly $v1Needed values, got ${vector.length}.',
+    );
+  }
+  return IconSnapshot(layers, layerAnimation: layerAnimation);
 }
 
 /// Assembly + appearance + optional single-diff tag for admin logs.
@@ -105,7 +194,7 @@ List<num> encodeRoundChoicePayload({
       ? -1
       : singleVisualDiffKinds.indexOf(singleDiffKind);
   return [
-  iconCodecVersion,
+    iconCodecVersion,
     ...encodeAssembly(assembly).skip(1),
     ...encodeIconSnapshot(appearance).skip(1),
     diffIndex,
@@ -118,20 +207,31 @@ bool assemblyMaterializesToSnapshot(Assembly assembly, IconSnapshot appearance) 
 }
 
 void _expectVersion(List<num> vector) {
+  _readVersion(vector);
+}
+
+int _readVersion(List<num> vector) {
   if (vector.isEmpty) {
     throw const FormatException('Icon codec vector is empty.');
   }
   final version = vector.first.toInt();
-  if (version != iconCodecVersion) {
+  if (version < iconCodecMinVersion || version > iconCodecVersion) {
     throw FormatException(
-      'Unsupported icon codec version $version (expected $iconCodecVersion).',
+      'Unsupported icon codec version $version (expected '
+      '$iconCodecMinVersion..$iconCodecVersion).',
     );
   }
+  return version;
 }
 
 String describeAssembly(Assembly assembly) {
   return '${assembly.body.name} · ${assembly.top.name} · ${assembly.side.name} · '
       '${assembly.hole.name} · ${assembly.color.name} · ${assembly.pulse.name}';
+}
+
+String describeIconLayerAnimation(IconLayerAnimation animation) {
+  return 'anim L${animation.layerIndex} ${animation.type.name} '
+      '${animation.durationMs}ms ${animation.easing.name}';
 }
 
 String describeIconShape(IconShape shape, {required int layer}) {
@@ -153,6 +253,10 @@ String describeIconSnapshot(IconSnapshot snapshot) {
     for (var i = 0; i < snapshot.layers.length; i++)
       describeIconShape(snapshot.layers[i], layer: i),
   ];
+  final anim = snapshot.layerAnimation;
+  if (anim != null) {
+    parts.add(describeIconLayerAnimation(anim));
+  }
   return parts.join(' | ');
 }
 

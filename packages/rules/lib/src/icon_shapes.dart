@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'grammar.dart';
+import 'icon_animation.dart';
 
 /// A point in the 100-unit icon coordinate system.
 class IconPoint {
@@ -133,17 +134,29 @@ class IconShape {
 
 /// Frozen painted icon: three layers, back to front.
 class IconSnapshot {
-  const IconSnapshot(this.layers) : assert(layers.length == 3);
+  const IconSnapshot(
+    this.layers, {
+    this.layerAnimation,
+  })  : assert(layers.length == 3),
+        assert(
+          layerAnimation == null ||
+              (layerAnimation!.layerIndex >= 0 &&
+                  layerAnimation!.layerIndex <= 2),
+        );
 
   final List<IconShape> layers;
+
+  /// At most one layer (0–2) may carry an animation descriptor.
+  final IconLayerAnimation? layerAnimation;
 
   @override
   bool operator ==(Object other) =>
       other is IconSnapshot &&
-      _layersEqual(layers, other.layers);
+      _layersEqual(layers, other.layers) &&
+      other.layerAnimation == layerAnimation;
 
   @override
-  int get hashCode => Object.hashAll(layers);
+  int get hashCode => Object.hashAll([...layers, layerAnimation]);
 
   IconSnapshot copyLayer(
     int index,
@@ -151,7 +164,7 @@ class IconSnapshot {
   ) {
     final copy = List<IconShape>.from(layers);
     copy[index] = update(copy[index]);
-    return IconSnapshot(copy);
+    return IconSnapshot(copy, layerAnimation: layerAnimation);
   }
 }
 
