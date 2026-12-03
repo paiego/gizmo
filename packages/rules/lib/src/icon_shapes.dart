@@ -241,7 +241,11 @@ IconSnapshot materializeIcon(Assembly assembly) {
   for (var attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       final layers = _materializeLayerColors(assembly, geometry, attempt);
-      final snapshot = IconSnapshot(layers);
+      final animatedLayers = applySingleRandomLayerAnimation(
+        layers,
+        math.Random(_seed(assembly, 991) + attempt * 41),
+      );
+      final snapshot = IconSnapshot(animatedLayers);
       if (iconSnapshotPolygonColorGapSatisfied(snapshot)) return snapshot;
     } on StateError {
       continue;
@@ -278,6 +282,36 @@ List<IconShape> _materializeLayerColors(
     layers.add(base.copyWith(color: color));
   }
   return layers;
+}
+
+/// Picks one layer (0–2), one animated type, duration, and easing; others `none`.
+List<IconShape> applySingleRandomLayerAnimation(
+  List<IconShape> layers,
+  math.Random random,
+) {
+  if (layers.length != 3) {
+    throw ArgumentError.value(layers.length, 'layers', 'expected 3 shapes');
+  }
+  final animatedTypes = animatedIconLayerAnimationTypes;
+  final animatedLayer = random.nextInt(3);
+  final type = animatedTypes[random.nextInt(animatedTypes.length)];
+  final span =
+      iconLayerAnimationDurationMsMax - iconLayerAnimationDurationMsMin + 1;
+  final durationMs = iconLayerAnimationDurationMsMin + random.nextInt(span);
+  final easing = IconLayerAnimationEasing
+      .values[random.nextInt(IconLayerAnimationEasing.values.length)];
+  final descriptor = IconLayerAnimationDescriptor(
+    type: type,
+    durationMs: durationMs,
+    easing: easing,
+  );
+  return [
+    for (var i = 0; i < 3; i++)
+      layers[i].copyWith(
+        animation:
+            i == animatedLayer ? descriptor : IconLayerAnimationDescriptor.none,
+      ),
+  ];
 }
 
 List<int> _polygonLayerIndices(List<IconShape> geometry) {

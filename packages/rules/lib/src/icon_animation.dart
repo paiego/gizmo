@@ -66,3 +66,15 @@ const int iconLayerWireFieldCount =
 
 /// Deprecated v2 trailer: animated layer index when no per-layer fields.
 const int iconLayerAnimationLegacyNone = -1;
+
+/// Inclusive lower bound for random materialized animation duration.
+const int iconLayerAnimationDurationMsMin = 400;
+
+/// Inclusive upper bound for random materialized animation duration.
+const int iconLayerAnimationDurationMsMax = 2000;
+
+/// Non-`none` animation types for random materialization.
+List<IconLayerAnimationType> get animatedIconLayerAnimationTypes => [
+      for (final type in IconLayerAnimationType.values)
+        if (type != IconLayerAnimationType.none) type,
+    ];

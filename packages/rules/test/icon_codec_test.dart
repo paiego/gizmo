@@ -29,23 +29,29 @@ void main() {
       final v1 = <num>[1, ...paintOnly];
       expect(v1.length, _iconSnapshotV1Length);
       final decoded = decodeIconSnapshot(v1);
-      expect(decoded, snapshot);
-      for (final layer in decoded.layers) {
-        expect(layer.animation, IconLayerAnimationDescriptor.none);
+      for (var i = 0; i < 3; i++) {
+        expect(
+          decoded.layers[i],
+          snapshot.layers[i].copyWith(
+            animation: IconLayerAnimationDescriptor.none,
+          ),
+        );
       }
     });
   });
 
   group('icon layer animation codec', () {
-    test('materialized icons encode with animation none on every layer', () {
+    test('materialized icons encode one animated layer in v3 vector', () {
       final snapshot = materializeIcon(legalAssemblies().first);
       final vec = encodeIconSnapshot(snapshot);
       expect(vec.length, _iconSnapshotV3Length);
       expect(vec.first, 3);
+      var animatedCount = 0;
       for (var layer = 0; layer < 3; layer++) {
-        final base = 1 + layer * iconLayerWireFieldCount;
-        expect(vec[base + 7], IconLayerAnimationType.none.index);
+        final typeIndex = vec[1 + layer * iconLayerWireFieldCount + 7].toInt();
+        if (typeIndex != IconLayerAnimationType.none.index) animatedCount++;
       }
+      expect(animatedCount, 1);
       expect(decodeIconSnapshot(encodeIconSnapshot(snapshot)), snapshot);
     });
 
