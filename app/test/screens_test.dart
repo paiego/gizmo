@@ -21,6 +21,9 @@ import 'package:gizmo_rules/gizmo_rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(() => playIconLayerAnimation = false);
+  tearDownAll(() => playIconLayerAnimation = true);
+
   testWidgets('a new player names themselves and reaches home', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final client = _FakeClient();

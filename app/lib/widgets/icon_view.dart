@@ -1,6 +1,8 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:gizmo_rules/gizmo_rules.dart' hide iconCenter;
 
 import '../palette_scope.dart';
@@ -26,8 +28,15 @@ const Color _shadowColor = Color(0x33000000);
 const Offset _shadowOffset = Offset(2, 4);
 const MaskFilter _shadowBlur = MaskFilter.blur(BlurStyle.normal, 6);
 
-/// Pulses stay still. Drawing uses only the shape properties.
-class IconView extends StatelessWidget {
+/// When false, icons stay on the first frame and do not schedule a ticker.
+/// The running app leaves this on. Layout tests turn it off so
+/// [WidgetTester.pumpAndSettle] can finish.
+@visibleForTesting
+bool playIconLayerAnimation = true;
+
+/// One icon. The layer whose animation is not [IconLayerAnimationType.none]
+/// plays that motion. The other two layers stay still.
+class IconView extends StatefulWidget {
   const IconView({
     super.key,
     required this.assembly,
@@ -42,18 +51,43 @@ class IconView extends StatelessWidget {
   final IconPalette? palette;
 
   @override
+  State<IconView> createState() => _IconViewState();
+}
+
+class _IconViewState extends State<IconView>
+    with SingleTickerProviderStateMixin {
+  Ticker? _ticker;
+  Duration _elapsed = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!playIconLayerAnimation) return;
+    _ticker = createTicker((elapsed) {
+      setState(() => _elapsed = elapsed);
+    })..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final colors = palette ?? PaletteScope.maybeOf(context) ?? warmPalette;
+    final colors = widget.palette ?? PaletteScope.maybeOf(context) ?? warmPalette;
     return SizedBox(
-      width: size,
-      height: size,
+      width: widget.size,
+      height: widget.size,
       child: CustomPaint(
         painter: IconPainter(
-          assembly,
+          widget.assembly,
           colors,
-          appearance: appearance,
+          appearance: widget.appearance,
+          elapsed: _elapsed,
         ),
-        size: Size.square(size),
+        size: Size.square(widget.size),
       ),
     );
   }
@@ -64,15 +98,15 @@ class IconPainter extends CustomPainter {
     this.assembly,
     this.palette, {
     this.appearance,
-    this.phase = 0,
+    this.elapsed = Duration.zero,
   });
 
   final Assembly assembly;
   final IconSnapshot? appearance;
   final IconPalette palette;
 
-  /// Held at 0 while pulses stay still.
-  final double phase;
+  /// Time since this icon started playing its animated layer.
+  final Duration elapsed;
 
   @visibleForTesting
   static int paintCount = 0;
@@ -89,51 +123,83 @@ class IconPainter extends CustomPainter {
     canvas.translate(side / 2, side / 2);
     canvas.scale(scale);
     canvas.translate(-iconCenter.dx, -iconCenter.dy);
-    final layers = snapshot.layers;
     final shadowShift = Offset(_shadowOffset.dx / scale, _shadowOffset.dy / scale);
-    for (final shape in layers) {
-      canvas.drawPath(
-        shapePath(shape).shift(shadowShift),
-        _shadowPaint(shape, scale),
-      );
+    for (final shape in snapshot.layers) {
+      _drawLayer(canvas, shape, scale, shadowShift, shadow: true);
     }
-    for (final shape in layers) {
-      canvas.drawPath(shapePath(shape), _paint(shape, scale));
+    for (final shape in snapshot.layers) {
+      _drawLayer(canvas, shape, scale, shadowShift, shadow: false);
     }
     canvas.restore();
   }
 
-  Color _ink(IconShape shape) => Color(palette.values[shape.color]!);
+  void _drawLayer(
+    Canvas canvas,
+    IconShape shape,
+    double scale,
+    Offset shadowShift, {
+    required bool shadow,
+  }) {
+    final motion = layerMotion(shape.animation, elapsed);
+    canvas.save();
+    canvas.translate(motion.slide.dx, motion.slide.dy);
+    canvas.rotate(motion.turns * 2 * math.pi);
+    canvas.scale(motion.scaleX, motion.scaleY);
+    final path = motion.drawFraction == null
+        ? shapePath(shape)
+        : _drawnPath(shapePath(shape), motion.drawFraction!);
+    final paint = shadow
+        ? _shadowPaint(shape, scale, motion)
+        : _paint(shape, scale, motion);
+    canvas.drawPath(shadow ? path.shift(shadowShift) : path, paint);
+    canvas.restore();
+  }
 
-  Paint _shadowPaint(IconShape shape, double scale) {
+  Color _ink(IconShape shape, LayerMotion motion) {
+    final base = Color(palette.values[shape.color]!);
+    final cycled = Color.lerp(base, const Color(0xFFFFFFFF), motion.whiten)!;
+    return cycled.withValues(alpha: cycled.a * motion.opacity);
+  }
+
+  Paint _shadowPaint(IconShape shape, double scale, LayerMotion motion) {
     final paint = Paint()
       ..isAntiAlias = true
-      ..color = _shadowColor
-      ..maskFilter = _shadowBlur;
-    if (shape.paint == IconPaint.fill) {
+      ..color = _shadowColor.withValues(alpha: _shadowColor.a * motion.opacity)
+      ..maskFilter = motion.blurSigma > 0
+          ? MaskFilter.blur(BlurStyle.normal, motion.blurSigma)
+          : _shadowBlur;
+    if (shape.paint == IconPaint.fill && motion.drawFraction == null) {
       paint.style = PaintingStyle.fill;
       return paint;
     }
     return paint
       ..style = PaintingStyle.stroke
-      ..strokeWidth = shape.thickness * scale
+      ..strokeWidth = _strokeWidth(shape, scale)
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
   }
 
-  Paint _paint(IconShape shape, double scale) {
+  Paint _paint(IconShape shape, double scale, LayerMotion motion) {
     final paint = Paint()
       ..isAntiAlias = true
-      ..color = _ink(shape);
-    if (shape.paint == IconPaint.fill) {
+      ..color = _ink(shape, motion);
+    if (motion.blurSigma > 0) {
+      paint.maskFilter = MaskFilter.blur(BlurStyle.normal, motion.blurSigma);
+    }
+    if (shape.paint == IconPaint.fill && motion.drawFraction == null) {
       paint.style = PaintingStyle.fill;
       return paint;
     }
     return paint
       ..style = PaintingStyle.stroke
-      ..strokeWidth = shape.thickness * scale
+      ..strokeWidth = _strokeWidth(shape, scale)
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
+  }
+
+  double _strokeWidth(IconShape shape, double scale) {
+    final thickness = shape.paint == IconPaint.stroke ? shape.thickness : 2.4;
+    return thickness * scale;
   }
 
   @override
@@ -141,5 +207,125 @@ class IconPainter extends CustomPainter {
       oldDelegate.assembly != assembly ||
       oldDelegate.appearance != appearance ||
       oldDelegate.palette != palette ||
-      oldDelegate.phase != phase;
+      oldDelegate.elapsed != elapsed;
+}
+
+/// How far [animation] has moved at [elapsed]. A still layer is the identity.
+LayerMotion layerMotion(IconLayerAnimationDescriptor animation, Duration elapsed) {
+  if (!animation.isAnimated) return LayerMotion.still;
+  final t = _easedCycle(animation, elapsed);
+  final wave = math.sin(t * 2 * math.pi);
+  switch (animation.type) {
+    case IconLayerAnimationType.none:
+      return LayerMotion.still;
+    case IconLayerAnimationType.pulse:
+      final scale = 0.78 + 0.34 * (0.5 + 0.5 * wave);
+      return LayerMotion.still.copyWith(scaleX: scale, scaleY: scale);
+    case IconLayerAnimationType.rotate:
+      return LayerMotion.still.copyWith(turns: t);
+    case IconLayerAnimationType.fadeIn:
+      return LayerMotion.still.copyWith(opacity: t);
+    case IconLayerAnimationType.fadeOut:
+      return LayerMotion.still.copyWith(opacity: 1 - t);
+    case IconLayerAnimationType.scaleUp:
+      final scale = 0.35 + 0.65 * t;
+      return LayerMotion.still.copyWith(scaleX: scale, scaleY: scale);
+    case IconLayerAnimationType.scaleDown:
+      final scale = 1 - 0.65 * t;
+      return LayerMotion.still.copyWith(scaleX: scale, scaleY: scale);
+    case IconLayerAnimationType.slide:
+      return LayerMotion.still.copyWith(slide: Offset(14 * wave, 0));
+    case IconLayerAnimationType.wobble:
+      return LayerMotion.still.copyWith(turns: 0.08 * wave);
+    case IconLayerAnimationType.flip:
+      return LayerMotion.still.copyWith(scaleX: math.cos(t * 2 * math.pi));
+    case IconLayerAnimationType.colorCycle:
+      return LayerMotion.still.copyWith(whiten: 0.55 * (0.5 + 0.5 * wave));
+    case IconLayerAnimationType.blurIn:
+      return LayerMotion.still.copyWith(blurSigma: 10 * (1 - t));
+    case IconLayerAnimationType.drawOnStroke:
+      return LayerMotion.still.copyWith(drawFraction: t);
+  }
+}
+
+double _easedCycle(IconLayerAnimationDescriptor animation, Duration elapsed) {
+  final durationMs = animation.durationMs <= 0 ? 800 : animation.durationMs;
+  final raw = (elapsed.inMilliseconds % durationMs) / durationMs;
+  switch (animation.easing) {
+    case IconLayerAnimationEasing.linear:
+      return raw;
+    case IconLayerAnimationEasing.easeIn:
+      return Curves.easeIn.transform(raw);
+    case IconLayerAnimationEasing.easeOut:
+      return Curves.easeOut.transform(raw);
+    case IconLayerAnimationEasing.easeInOut:
+      return Curves.easeInOut.transform(raw);
+  }
+}
+
+Path _drawnPath(Path source, double fraction) {
+  final t = fraction.clamp(0.0, 1.0);
+  final out = Path();
+  for (final metric in source.computeMetrics()) {
+    final end = metric.length * t;
+    if (end <= 0) continue;
+    out.addPath(metric.extractPath(0, end), Offset.zero);
+  }
+  return out;
+}
+
+class LayerMotion {
+  const LayerMotion({
+    this.opacity = 1,
+    this.scaleX = 1,
+    this.scaleY = 1,
+    this.turns = 0,
+    this.slide = Offset.zero,
+    this.whiten = 0,
+    this.blurSigma = 0,
+    this.drawFraction,
+  });
+
+  static const still = LayerMotion();
+
+  final double opacity;
+  final double scaleX;
+  final double scaleY;
+  final double turns;
+  final Offset slide;
+  final double whiten;
+  final double blurSigma;
+  final double? drawFraction;
+
+  bool get moves =>
+      opacity != 1 ||
+      scaleX != 1 ||
+      scaleY != 1 ||
+      turns != 0 ||
+      slide != Offset.zero ||
+      whiten != 0 ||
+      blurSigma != 0 ||
+      drawFraction != null;
+
+  LayerMotion copyWith({
+    double? opacity,
+    double? scaleX,
+    double? scaleY,
+    double? turns,
+    Offset? slide,
+    double? whiten,
+    double? blurSigma,
+    double? drawFraction,
+  }) {
+    return LayerMotion(
+      opacity: opacity ?? this.opacity,
+      scaleX: scaleX ?? this.scaleX,
+      scaleY: scaleY ?? this.scaleY,
+      turns: turns ?? this.turns,
+      slide: slide ?? this.slide,
+      whiten: whiten ?? this.whiten,
+      blurSigma: blurSigma ?? this.blurSigma,
+      drawFraction: drawFraction ?? this.drawFraction,
+    );
+  }
 }

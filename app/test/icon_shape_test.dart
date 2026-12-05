@@ -244,10 +244,29 @@ void main() {
       ),
     );
     expect(find.byType(IconView), findsOneWidget);
-    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.binding.transientCallbackCount, 1);
   });
 
-  testWidgets('core and rim pulses stay still', (tester) async {
+  test('every motion type moves its layer and a still layer does not', () {
+    const elapsed = Duration(milliseconds: 250);
+    expect(
+      layerMotion(IconLayerAnimationDescriptor.none, elapsed).moves,
+      isFalse,
+    );
+    for (final type in animatedIconLayerAnimationTypes) {
+      final motion = layerMotion(
+        IconLayerAnimationDescriptor(
+          type: type,
+          durationMs: 1000,
+          easing: IconLayerAnimationEasing.linear,
+        ),
+        elapsed,
+      );
+      expect(motion.moves, isTrue, reason: type.name);
+    }
+  });
+
+  testWidgets('the enabled layer keeps playing', (tester) async {
     IconPainter.paintCount = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -262,24 +281,31 @@ void main() {
       ),
     );
     expect(find.byType(IconView), findsNWidgets(2));
-    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.binding.transientCallbackCount, 2);
     final core = _painter(tester, 0);
     final rim = _painter(tester, 1);
     expect(core.assembly.pulse, PulseId.core);
     expect(rim.assembly.pulse, PulseId.rim);
-    expect(core.phase, 0);
-    expect(rim.phase, 0);
+    expect(core.elapsed, Duration.zero);
+    expect(rim.elapsed, Duration.zero);
+    for (final assembly in [core.assembly, rim.assembly]) {
+      final animated = materializeIcon(assembly)
+          .layers
+          .where((layer) => layer.animation.isAnimated);
+      expect(animated, hasLength(1));
+    }
+    await tester.pump();
     final painted = IconPainter.paintCount;
     expect(painted, greaterThan(0));
 
     await tester.pump(const Duration(milliseconds: 250));
     final coreLater = _painter(tester, 0);
     final rimLater = _painter(tester, 1);
-    expect(coreLater.phase, core.phase);
-    expect(rimLater.phase, rim.phase);
-    expect(coreLater.shouldRepaint(core), isFalse);
-    expect(rimLater.shouldRepaint(rim), isFalse);
-    expect(IconPainter.paintCount, painted);
+    expect(coreLater.elapsed, greaterThan(core.elapsed));
+    expect(rimLater.elapsed, greaterThan(rim.elapsed));
+    expect(coreLater.shouldRepaint(core), isTrue);
+    expect(rimLater.shouldRepaint(rim), isTrue);
+    expect(IconPainter.paintCount, greaterThan(painted));
   });
 }
 
