@@ -214,7 +214,7 @@ class IconPainter extends CustomPainter {
     final paint = Paint()
       ..isAntiAlias = true
       ..shader = shader;
-    if (shape.paint == IconPaint.fill && motion.drawFraction == null) {
+    if (shape.paint == IconPaint.fill && LayerMotion.still.drawFraction == null) {
       paint.style = PaintingStyle.fill;
       return paint;
     }
