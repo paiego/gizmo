@@ -285,6 +285,10 @@ List<IconShape> _materializeLayerColors(
 }
 
 /// Picks one layer (0–2), one animated type, duration, and easing; others `none`.
+///
+/// When the type is [IconLayerAnimationType.shimmer], the animated layer is fixed
+/// to [shimmerReleaseAnimatedLayerIndex] (middle layer). All other types use a
+/// random layer as before.
 List<IconShape> applySingleRandomLayerAnimation(
   List<IconShape> layers,
   math.Random random,
@@ -293,8 +297,10 @@ List<IconShape> applySingleRandomLayerAnimation(
     throw ArgumentError.value(layers.length, 'layers', 'expected 3 shapes');
   }
   final animatedTypes = animatedIconLayerAnimationTypes;
-  final animatedLayer = random.nextInt(3);
   final type = animatedTypes[random.nextInt(animatedTypes.length)];
+  final animatedLayer = type == IconLayerAnimationType.shimmer
+      ? shimmerReleaseAnimatedLayerIndex
+      : random.nextInt(3);
   final span =
       iconLayerAnimationDurationMsMax - iconLayerAnimationDurationMsMin + 1;
   final durationMs = iconLayerAnimationDurationMsMin + random.nextInt(span);
@@ -304,6 +310,9 @@ List<IconShape> applySingleRandomLayerAnimation(
     type: type,
     durationMs: durationMs,
     easing: easing,
+    shimmer: type == IconLayerAnimationType.shimmer
+        ? ShimmerAnimationParams.random(random)
+        : ShimmerAnimationParams.empty,
   );
   return [
     for (var i = 0; i < 3; i++)

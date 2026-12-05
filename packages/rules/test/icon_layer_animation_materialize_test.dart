@@ -55,6 +55,21 @@ void main() {
           reason: 'catalog should hit multiple animation types');
     });
 
+    test('shimmer is always on layer 1 with random params', () {
+      final seeds = <int>{};
+      for (final assembly in legalAssemblies()) {
+        final snapshot = materializeIcon(assembly);
+        final index = _animatedLayerIndex(snapshot)!;
+        final anim = snapshot.layers[index].animation;
+        if (anim.type != IconLayerAnimationType.shimmer) continue;
+        expect(index, shimmerReleaseAnimatedLayerIndex);
+        expect(anim.shimmer, isNot(ShimmerAnimationParams.empty));
+        seeds.add(anim.shimmer.instanceSeed);
+      }
+      expect(seeds.length, greaterThan(1),
+          reason: 'catalog should materialize shimmer at least once');
+    });
+
     test('applySingleRandomLayerAnimation respects rng', () {
       const layers = [
         IconShape(

@@ -41,11 +41,11 @@ void main() {
   });
 
   group('icon layer animation codec', () {
-    test('materialized icons encode one animated layer in v3 vector', () {
+    test('materialized icons encode one animated layer in v4 vector', () {
       final snapshot = materializeIcon(legalAssemblies().first);
       final vec = encodeIconSnapshot(snapshot);
-      expect(vec.length, _iconSnapshotV3Length);
-      expect(vec.first, 3);
+      expect(vec.length, _iconSnapshotV4Length);
+      expect(vec.first, iconCodecVersion);
       var animatedCount = 0;
       for (var layer = 0; layer < 3; layer++) {
         final typeIndex = vec[1 + layer * iconLayerWireFieldCount + 7].toInt();
@@ -53,6 +53,30 @@ void main() {
       }
       expect(animatedCount, 1);
       expect(decodeIconSnapshot(encodeIconSnapshot(snapshot)), snapshot);
+    });
+
+    test('v3 vectors decode with empty shimmer params', () {
+      final base = materializeIcon(legalAssemblies().first);
+      final layers = [
+        for (var i = 0; i < 3; i++)
+          base.layers[i].copyWith(
+            animation: IconLayerAnimationDescriptor(
+              type: i == 1 ? IconLayerAnimationType.pulse : IconLayerAnimationType.none,
+              durationMs: i == 1 ? 800 : 0,
+              easing: IconLayerAnimationEasing.linear,
+            ),
+          ),
+      ];
+      final snapshot = IconSnapshot(layers);
+      final v4 = encodeIconSnapshot(snapshot);
+      final v3 = <num>[3];
+      for (var layer = 0; layer < 3; layer++) {
+        final offset = 1 + layer * iconLayerWireFieldCount;
+        v3.addAll(v4.sublist(offset, offset + iconLayerWireFieldCountV3));
+      }
+      expect(v3.length, _iconSnapshotV3Length);
+      final decoded = decodeIconSnapshot(v3);
+      expect(decoded.layers[1].animation.shimmer, ShimmerAnimationParams.empty);
     });
 
     test('multiple layers animate independently', () {
@@ -116,6 +140,9 @@ void main() {
             type: type,
             durationMs: 400,
             easing: IconLayerAnimationEasing.easeInOut,
+            shimmer: type == IconLayerAnimationType.shimmer
+                ? ShimmerAnimationParams.random(Random(type.index))
+                : ShimmerAnimationParams.empty,
           ),
         );
         final layers = [shape, base, base];
@@ -218,3 +245,4 @@ void main() {
 const _iconSnapshotV1Length = 22;
 const _iconSnapshotV2Length = 26;
 const _iconSnapshotV3Length = 31;
+const _iconSnapshotV4Length = 85;

@@ -24,6 +24,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/shimmer.frag
   fonts:
     - family: Fraunces
       fonts:

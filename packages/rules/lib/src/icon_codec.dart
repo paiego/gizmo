@@ -3,7 +3,7 @@ import 'icon_animation.dart';
 import 'icon_shapes.dart';
 
 /// Wire format version for [encodeAssembly], [encodeIconSnapshot], etc.
-const int iconCodecVersion = 3;
+const int iconCodecVersion = 4;
 
 /// Oldest snapshot/assembly vectors this decoder accepts.
 const int iconCodecMinVersion = 1;
@@ -19,6 +19,9 @@ int get _iconSnapshotV2Length =>
     _iconSnapshotV1Length + _legacyV2TrailerFieldCount;
 
 int get _iconSnapshotV3Length =>
+    1 + _snapshotLayerCount * iconLayerWireFieldCountV3;
+
+int get _iconSnapshotV4Length =>
     1 + _snapshotLayerCount * iconLayerWireFieldCount;
 
 /// Ordered numeric fields for [assembly] (starts with [iconCodecVersion]).
@@ -56,13 +59,15 @@ List<num> _encodeAnimationFields(IconLayerAnimationDescriptor animation) {
     animation.type.index,
     animation.durationMs,
     animation.easing.index,
+    ...animation.shimmer.encodeWire(),
   ];
 }
 
 IconLayerAnimationDescriptor _decodeAnimationFields(
   List<num> vector,
-  int offset,
-) {
+  int offset, {
+  required bool includeShimmer,
+}) {
   final typeIndex = vector[offset].toInt();
   final durationMs = vector[offset + 1].toInt();
   final easingIndex = vector[offset + 2].toInt();
@@ -76,14 +81,21 @@ IconLayerAnimationDescriptor _decodeAnimationFields(
       easingIndex >= IconLayerAnimationEasing.values.length) {
     throw FormatException('Invalid animation easing index $easingIndex.');
   }
+  final shimmer = includeShimmer
+      ? ShimmerAnimationParams.decodeWire(
+          vector,
+          offset + iconLayerAnimationWireFieldCount,
+        )
+      : ShimmerAnimationParams.empty;
   return IconLayerAnimationDescriptor(
     type: IconLayerAnimationType.values[typeIndex],
     durationMs: durationMs,
     easing: IconLayerAnimationEasing.values[easingIndex],
+    shimmer: shimmer,
   );
 }
 
-/// One layer on the wire (v3): seven paint fields + three animation fields.
+/// One layer on the wire (v4): paint + animation + shimmer params.
 List<num> encodeIconLayer(IconShape shape) {
   return [
     shape.kind.index,
@@ -111,6 +123,7 @@ IconShape decodeIconLayer(
       'Icon layer needs $layerFieldCount values at offset $offset.',
     );
   }
+  final includeShimmer = layerFieldCount >= iconLayerWireFieldCount;
   final shape = IconShape(
     kind: IconShapeKind.values[vector[offset].toInt()],
     radius: vector[offset + 1].toDouble(),
@@ -119,10 +132,11 @@ IconShape decodeIconLayer(
     paint: IconPaint.values[vector[offset + 4].toInt()],
     thickness: vector[offset + 5].toDouble(),
     points: vector[offset + 6].toInt(),
-    animation: layerFieldCount >= iconLayerWireFieldCount
+    animation: layerFieldCount >= iconLayerWireFieldCountV3
         ? _decodeAnimationFields(
             vector,
             offset + iconShapePaintFieldCount,
+            includeShimmer: includeShimmer,
           )
         : IconLayerAnimationDescriptor.none,
   );
@@ -172,7 +186,9 @@ List<IconShape> _decodeLegacyV2Trailer(List<IconShape> layers, List<num> vector)
 
 /// Frozen paint for three layers (starts with [iconCodecVersion]).
 ///
-/// v3: each layer is [iconLayerWireFieldCount] fields (paint + animation).
+/// v4: each layer is [iconLayerWireFieldCount] fields (paint + animation +
+/// shimmer).
+/// v3: 10 fields per layer (paint + animation), shimmer absent on decode.
 /// v1: 7 paint fields per layer, all animations `none`.
 /// v2 (legacy branch): v1 layers + 4-field snapshot trailer → one animated layer.
 List<num> encodeIconSnapshot(IconSnapshot snapshot) {
@@ -191,6 +207,23 @@ IconSnapshot decodeIconSnapshot(List<num> vector) {
     );
   }
 
+  if (version >= 4) {
+    if (vector.length != _iconSnapshotV4Length) {
+      throw FormatException(
+        'IconSnapshot v4 vector needs $_iconSnapshotV4Length values, got ${vector.length}.',
+      );
+    }
+    final layers = <IconShape>[
+      for (var layer = 0; layer < _snapshotLayerCount; layer++)
+        decodeIconLayer(
+          vector,
+          offset: 1 + layer * iconLayerWireFieldCount,
+          layerFieldCount: iconLayerWireFieldCount,
+        ),
+    ];
+    return IconSnapshot(layers);
+  }
+
   if (version >= 3) {
     if (vector.length != _iconSnapshotV3Length) {
       throw FormatException(
@@ -201,8 +234,8 @@ IconSnapshot decodeIconSnapshot(List<num> vector) {
       for (var layer = 0; layer < _snapshotLayerCount; layer++)
         decodeIconLayer(
           vector,
-          offset: 1 + layer * iconLayerWireFieldCount,
-          layerFieldCount: iconLayerWireFieldCount,
+          offset: 1 + layer * iconLayerWireFieldCountV3,
+          layerFieldCount: iconLayerWireFieldCountV3,
         ),
     ];
     return IconSnapshot(layers);
@@ -281,6 +314,11 @@ String describeAssembly(Assembly assembly) {
 
 String describeIconLayerAnimation(IconLayerAnimationDescriptor animation) {
   if (!animation.isAnimated) return '';
+  if (animation.type == IconLayerAnimationType.shimmer) {
+    return 'anim shimmer ${animation.durationMs}ms '
+        '${animation.easing.name} stops=${animation.shimmer.stopCount} '
+        'seed=${animation.shimmer.instanceSeed}';
+  }
   return 'anim ${animation.type.name} ${animation.durationMs}ms '
       '${animation.easing.name}';
 }

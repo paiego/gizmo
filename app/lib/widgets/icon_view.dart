@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -62,6 +62,9 @@ class _IconViewState extends State<IconView>
   @override
   void initState() {
     super.initState();
+    IconPainter.preloadShimmerShader().then((_) {
+      if (mounted) setState(() {});
+    });
     if (!playIconLayerAnimation) return;
     _ticker = createTicker((elapsed) {
       setState(() => _elapsed = elapsed);
@@ -111,6 +114,16 @@ class IconPainter extends CustomPainter {
   @visibleForTesting
   static int paintCount = 0;
 
+  static ui.FragmentProgram? _shimmerProgram;
+  static Future<void>? _shimmerLoad;
+
+  /// Loads [shimmer.frag] once; safe to call from tests before pumping frames.
+  static Future<void> preloadShimmerShader() {
+    _shimmerLoad ??= ui.FragmentProgram.fromAsset('shaders/shimmer.frag')
+        .then((program) => _shimmerProgram = program);
+    return _shimmerLoad!;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     paintCount += 1;
@@ -140,17 +153,23 @@ class IconPainter extends CustomPainter {
     Offset shadowShift, {
     required bool shadow,
   }) {
-    final motion = layerMotion(shape.animation, elapsed);
+    final isShimmer = shape.animation.type == IconLayerAnimationType.shimmer;
+    final motion = isShimmer ? LayerMotion.still : layerMotion(shape.animation, elapsed);
+    final useShimmer = !shadow && isShimmer && _shimmerProgram != null;
     canvas.save();
-    canvas.translate(motion.slide.dx, motion.slide.dy);
-    canvas.rotate(motion.turns * 2 * math.pi);
-    canvas.scale(motion.scaleX, motion.scaleY);
+    if (!isShimmer) {
+      canvas.translate(motion.slide.dx, motion.slide.dy);
+      canvas.rotate(motion.turns * 2 * math.pi);
+      canvas.scale(motion.scaleX, motion.scaleY);
+    }
     final path = motion.drawFraction == null
         ? shapePath(shape)
         : _drawnPath(shapePath(shape), motion.drawFraction!);
     final paint = shadow
         ? _shadowPaint(shape, scale, motion)
-        : _paint(shape, scale, motion);
+        : useShimmer
+            ? _shimmerPaint(shape, scale)
+            : _paint(shape, scale, motion);
     canvas.drawPath(shadow ? path.shift(shadowShift) : path, paint);
     canvas.restore();
   }
@@ -177,6 +196,73 @@ class IconPainter extends CustomPainter {
       ..strokeWidth = _strokeWidth(shape, scale)
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
+  }
+
+  Paint _shimmerPaint(IconShape shape, double scale) {
+    final bounds = shapePath(shape).getBounds();
+    final shader = _shimmerProgram!.fragmentShader();
+    final p = shape.animation.shimmer;
+    final cycleT = _easedCycle(shape.animation, elapsed);
+    final time = cycleT * 2 * math.pi;
+    _setShimmerUniforms(
+      shader,
+      bounds: bounds,
+      base: _ink(shape, LayerMotion.still),
+      time: time,
+      params: p,
+    );
+    final paint = Paint()
+      ..isAntiAlias = true
+      ..shader = shader;
+    if (shape.paint == IconPaint.fill && motion.drawFraction == null) {
+      paint.style = PaintingStyle.fill;
+      return paint;
+    }
+    return paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _strokeWidth(shape, scale)
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+  }
+
+  void _setShimmerUniforms(
+    ui.FragmentShader shader, {
+    required Rect bounds,
+    required Color base,
+    required double time,
+    required ShimmerAnimationParams params,
+  }) {
+    final w = bounds.width <= 0 ? 100.0 : bounds.width;
+    final h = bounds.height <= 0 ? 100.0 : bounds.height;
+    var i = 0;
+    shader.setFloat(i++, w);
+    shader.setFloat(i++, h);
+    shader.setFloat(i++, time);
+    shader.setFloat(i++, base.r);
+    shader.setFloat(i++, base.g);
+    shader.setFloat(i++, base.b);
+    shader.setFloat(i++, base.a);
+    shader.setFloat(i++, params.stopCount.toDouble());
+    for (var c = 0; c < ShimmerAnimationParams.shimmerStopSlotCount; c++) {
+      final color = Color(params.stopColors[c] & 0xFFFFFFFF);
+      shader.setFloat(i++, color.r);
+      shader.setFloat(i++, color.g);
+      shader.setFloat(i++, color.b);
+      shader.setFloat(i++, color.a);
+    }
+    shader.setFloat(i++, params.phaseOffsetScale);
+    shader.setFloat(i++, params.periodJitterDepth);
+    shader.setFloat(i++, params.brightnessSwingAmplitude);
+    shader.setFloat(i++, params.stepVsBlend ? 1 : 0);
+    shader.setFloat(i++, params.blendSharpness);
+    shader.setFloat(i++, params.stepCount.toDouble());
+    shader.setFloat(i++, params.spatialGrainFrequency);
+    shader.setFloat(i++, params.coverageThreshold);
+    shader.setFloat(i++, params.directionalBiasAngle);
+    shader.setFloat(i++, params.directionalBiasWeight);
+    shader.setFloat(i++, params.saturationMixCap);
+    shader.setFloat(i++, params.whitenMixCap);
+    shader.setFloat(i++, params.instanceSeed.toDouble());
   }
 
   Paint _paint(IconShape shape, double scale, LayerMotion motion) {
@@ -245,6 +331,8 @@ LayerMotion layerMotion(IconLayerAnimationDescriptor animation, Duration elapsed
       return LayerMotion.still.copyWith(blurSigma: 10 * (1 - t));
     case IconLayerAnimationType.drawOnStroke:
       return LayerMotion.still.copyWith(drawFraction: t);
+    case IconLayerAnimationType.shimmer:
+      return LayerMotion.still;
   }
 }
 

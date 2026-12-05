@@ -1,4 +1,4 @@
-/// Per-layer animation fields on [IconShape] (codec / future playback).
+import 'dart:math' as math;
 
 /// How a layer animates over time (`none` = static layer).
 ///
@@ -17,6 +17,7 @@ enum IconLayerAnimationType {
   colorCycle,
   blurIn,
   drawOnStroke,
+  shimmer,
 }
 
 /// Timing curve for one animation cycle on a layer.
@@ -27,12 +28,184 @@ enum IconLayerAnimationEasing {
   easeInOut,
 }
 
-/// Animation descriptor stored on each [IconShape] (indices +7..+9 in the wire).
+/// Serialized shimmer shader inputs (materialized once per icon).
+///
+/// [ShimmerAnimationParams.random] draw order is fixed; codec and tests depend
+/// on it.
+class ShimmerAnimationParams {
+  const ShimmerAnimationParams({
+    this.stopCount = 0,
+    this.stopColors = const [0, 0, 0, 0],
+    this.phaseOffsetScale = 0,
+    this.periodJitterDepth = 0,
+    this.brightnessSwingAmplitude = 0,
+    this.stepVsBlend = false,
+    this.blendSharpness = 0,
+    this.stepCount = 0,
+    this.spatialGrainFrequency = 0,
+    this.coverageThreshold = 0,
+    this.directionalBiasAngle = 0,
+    this.directionalBiasWeight = 0,
+    this.saturationMixCap = 0,
+    this.whitenMixCap = 0,
+    this.instanceSeed = 0,
+  });
+
+  static const empty = ShimmerAnimationParams();
+
+  /// Color stops on the wire (ARGB bits as unsigned int).
+  static const int shimmerStopSlotCount = 4;
+
+  final int stopCount;
+  final List<int> stopColors;
+  final double phaseOffsetScale;
+  final double periodJitterDepth;
+  final double brightnessSwingAmplitude;
+  final bool stepVsBlend;
+  final double blendSharpness;
+  final int stepCount;
+  final double spatialGrainFrequency;
+  final double coverageThreshold;
+  final double directionalBiasAngle;
+  final double directionalBiasWeight;
+  final double saturationMixCap;
+  final double whitenMixCap;
+  final int instanceSeed;
+
+  /// Fully random exploration params — no clamps or curated ranges.
+  ///
+  /// Draw order: stopCount, stopColors×4, phaseOffsetScale,
+  /// periodJitterDepth, brightnessSwingAmplitude, stepVsBlend, blendSharpness,
+  /// stepCount, spatialGrainFrequency, coverageThreshold, directionalBiasAngle,
+  /// directionalBiasWeight, saturationMixCap, whitenMixCap, instanceSeed.
+  factory ShimmerAnimationParams.random(math.Random random) {
+    final stopCount = random.nextInt(1 << 31);
+    final stopColors = List<int>.generate(
+      shimmerStopSlotCount,
+      (_) => random.nextInt(1 << 32),
+    );
+    return ShimmerAnimationParams(
+      stopCount: stopCount,
+      stopColors: stopColors,
+      phaseOffsetScale: random.nextDouble(),
+      periodJitterDepth: random.nextDouble(),
+      brightnessSwingAmplitude: random.nextDouble(),
+      stepVsBlend: random.nextBool(),
+      blendSharpness: random.nextDouble(),
+      stepCount: random.nextInt(1 << 31),
+      spatialGrainFrequency: random.nextDouble(),
+      coverageThreshold: random.nextDouble(),
+      directionalBiasAngle: random.nextDouble(),
+      directionalBiasWeight: random.nextDouble(),
+      saturationMixCap: random.nextDouble(),
+      whitenMixCap: random.nextDouble(),
+      instanceSeed: random.nextInt(1 << 31),
+    );
+  }
+
+  List<num> encodeWire() {
+    return [
+      stopCount,
+      ...stopColors,
+      phaseOffsetScale,
+      periodJitterDepth,
+      brightnessSwingAmplitude,
+      stepVsBlend ? 1 : 0,
+      blendSharpness,
+      stepCount,
+      spatialGrainFrequency,
+      coverageThreshold,
+      directionalBiasAngle,
+      directionalBiasWeight,
+      saturationMixCap,
+      whitenMixCap,
+      instanceSeed,
+    ];
+  }
+
+  static ShimmerAnimationParams decodeWire(List<num> vector, int offset) {
+    final colors = <int>[
+      for (var i = 0; i < shimmerStopSlotCount; i++)
+        vector[offset + 1 + i].toInt(),
+    ];
+    final base = offset + 1 + shimmerStopSlotCount;
+    return ShimmerAnimationParams(
+      stopCount: vector[offset].toInt(),
+      stopColors: colors,
+      phaseOffsetScale: vector[base].toDouble(),
+      periodJitterDepth: vector[base + 1].toDouble(),
+      brightnessSwingAmplitude: vector[base + 2].toDouble(),
+      stepVsBlend: vector[base + 3].toInt() != 0,
+      blendSharpness: vector[base + 4].toDouble(),
+      stepCount: vector[base + 5].toInt(),
+      spatialGrainFrequency: vector[base + 6].toDouble(),
+      coverageThreshold: vector[base + 7].toDouble(),
+      directionalBiasAngle: vector[base + 8].toDouble(),
+      directionalBiasWeight: vector[base + 9].toDouble(),
+      saturationMixCap: vector[base + 10].toDouble(),
+      whitenMixCap: vector[base + 11].toDouble(),
+      instanceSeed: vector[base + 12].toInt(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShimmerAnimationParams &&
+      other.stopCount == stopCount &&
+      _listEq(other.stopColors, stopColors) &&
+      other.phaseOffsetScale == phaseOffsetScale &&
+      other.periodJitterDepth == periodJitterDepth &&
+      other.brightnessSwingAmplitude == brightnessSwingAmplitude &&
+      other.stepVsBlend == stepVsBlend &&
+      other.blendSharpness == blendSharpness &&
+      other.stepCount == stepCount &&
+      other.spatialGrainFrequency == spatialGrainFrequency &&
+      other.coverageThreshold == coverageThreshold &&
+      other.directionalBiasAngle == directionalBiasAngle &&
+      other.directionalBiasWeight == directionalBiasWeight &&
+      other.saturationMixCap == saturationMixCap &&
+      other.whitenMixCap == whitenMixCap &&
+      other.instanceSeed == instanceSeed;
+
+  @override
+  int get hashCode => Object.hashAll([
+        stopCount,
+        ...stopColors,
+        phaseOffsetScale,
+        periodJitterDepth,
+        brightnessSwingAmplitude,
+        stepVsBlend,
+        blendSharpness,
+        stepCount,
+        spatialGrainFrequency,
+        coverageThreshold,
+        directionalBiasAngle,
+        directionalBiasWeight,
+        saturationMixCap,
+        whitenMixCap,
+        instanceSeed,
+      ]);
+}
+
+bool _listEq(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// Shimmer fields appended per layer on v4+ vectors.
+const int shimmerAnimationWireFieldCount =
+    1 + ShimmerAnimationParams.shimmerStopSlotCount + 13;
+
+/// Animation descriptor stored on each [IconShape].
 class IconLayerAnimationDescriptor {
   const IconLayerAnimationDescriptor({
     this.type = IconLayerAnimationType.none,
     this.durationMs = 0,
     this.easing = IconLayerAnimationEasing.linear,
+    this.shimmer = ShimmerAnimationParams.empty,
   });
 
   static const none = IconLayerAnimationDescriptor();
@@ -40,6 +213,7 @@ class IconLayerAnimationDescriptor {
   final IconLayerAnimationType type;
   final int durationMs;
   final IconLayerAnimationEasing easing;
+  final ShimmerAnimationParams shimmer;
 
   bool get isAnimated => type != IconLayerAnimationType.none;
 
@@ -48,21 +222,26 @@ class IconLayerAnimationDescriptor {
       other is IconLayerAnimationDescriptor &&
       other.type == type &&
       other.durationMs == durationMs &&
-      other.easing == easing;
+      other.easing == easing &&
+      other.shimmer == shimmer;
 
   @override
-  int get hashCode => Object.hash(type, durationMs, easing);
+  int get hashCode => Object.hash(type, durationMs, easing, shimmer);
 }
 
 /// Paint-only field count before animation fields on the wire (v1 layers).
 const int iconShapePaintFieldCount = 7;
 
-/// Animation fields appended per layer on v3+ vectors.
+/// Animation fields appended per layer on v3+ vectors (type, duration, easing).
 const int iconLayerAnimationWireFieldCount = 3;
 
-/// Total per-layer field count on v3+ snapshot vectors.
-const int iconLayerWireFieldCount =
+/// Per-layer field count on v3 snapshot vectors (paint + animation, no shimmer).
+const int iconLayerWireFieldCountV3 =
     iconShapePaintFieldCount + iconLayerAnimationWireFieldCount;
+
+/// Per-layer field count on v4 snapshot vectors (paint + animation + shimmer).
+const int iconLayerWireFieldCount =
+    iconLayerWireFieldCountV3 + shimmerAnimationWireFieldCount;
 
 /// Deprecated v2 trailer: animated layer index when no per-layer fields.
 const int iconLayerAnimationLegacyNone = -1;
@@ -72,6 +251,9 @@ const int iconLayerAnimationDurationMsMin = 400;
 
 /// Inclusive upper bound for random materialized animation duration.
 const int iconLayerAnimationDurationMsMax = 2000;
+
+/// Fixed animated layer index for the shimmer v1 release.
+const int shimmerReleaseAnimatedLayerIndex = 1;
 
 /// Non-`none` animation types for random materialization.
 List<IconLayerAnimationType> get animatedIconLayerAnimationTypes => [

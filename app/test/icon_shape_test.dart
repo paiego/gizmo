@@ -254,6 +254,7 @@ void main() {
       isFalse,
     );
     for (final type in animatedIconLayerAnimationTypes) {
+      if (type == IconLayerAnimationType.shimmer) continue;
       final motion = layerMotion(
         IconLayerAnimationDescriptor(
           type: type,
