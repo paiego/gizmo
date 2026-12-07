@@ -55,7 +55,11 @@ float sampleStops(float t) {
 }
 
 void main() {
-  vec2 uv = FlutterFragCoord().xy / max(uSize, vec2(1.0));
+  const float BLOCK = 3.0;
+  vec2 frag = FlutterFragCoord().xy;
+  vec2 blockPx = floor(frag / BLOCK) * BLOCK;
+  vec2 samplePx = blockPx + vec2(BLOCK * 0.5);
+  vec2 uv = samplePx / max(uSize, vec2(1.0));
   vec2 centered = (uv - 0.5) * 2.0;
   float ang = uBiasAngle * 6.2831853;
   vec2 dir = vec2(cos(ang), sin(ang)) * uBiasWeight + vec2(0.0, 1.0);
