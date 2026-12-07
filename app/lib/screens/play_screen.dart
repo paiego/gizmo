@@ -18,7 +18,7 @@ import 'result_screen.dart';
 
 enum _Phase { look, gap, choose, correct, incorrect }
 
-/// Board travel, slides, and the correct-pick bounce are off for now.
+/// Look-phase board travel and wrong-answer exit slides/settle/dissolve.
 const _animate = false;
 
 enum _Edge { left, right, top, bottom }
@@ -618,7 +618,7 @@ class _Board extends StatelessWidget {
         (index == originalIndex || index == tapped);
     final shown = pairing ? layout.pairCell : layout.cell;
     final cheering = phase == _Phase.correct && index == tapped;
-    final pulse = _animate && cheering ? math.sin(cheer.value * math.pi) : 0.0;
+    final pulse = cheering ? math.sin(cheer.value * math.pi) : 0.0;
     final mark = cheering
         ? 1.0
         : phase == _Phase.incorrect && index == originalIndex
