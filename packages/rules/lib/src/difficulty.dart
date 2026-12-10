@@ -99,6 +99,68 @@ double _clampSimilarity(double decoySimilarity) {
 /// Highest level the ramp targets before it stays at [endSimilarity].
 const int decoySimilarityRampMaxLevel = 19;
 
+/// Default decoy counts for advanced (level-based proximity) rounds.
+const int advancedDecoysMinDefault = 2;
+const int advancedDecoysMaxDefault = 7;
+const int advancedDecoysSliderMin = 1;
+const int advancedDecoysSliderMax = 12;
+const double advancedDecoysRampSlopeDefault = 0.5;
+
+int _clampAdvancedDecoyCount(int count) {
+  return count.clamp(advancedDecoysSliderMin, advancedDecoysSliderMax);
+}
+
+(int, int) _normalizedAdvancedDecoyBounds(int minDecoys, int maxDecoys) {
+  final a = _clampAdvancedDecoyCount(minDecoys);
+  final b = _clampAdvancedDecoyCount(maxDecoys);
+  if (a <= b) return (a, b);
+  return (b, a);
+}
+
+/// Decoy count at [level] for advanced rounds (original not included).
+///
+/// Uses [decoySimilarityRampProgress] with [rampSlope]: `t` is normalized level
+/// progress 0..1, then `decoys = round(min + (max - min) * f(t, slope))`.
+int decoyCountForAdvancedLevel({
+  required int level,
+  required int minDecoys,
+  required int maxDecoys,
+  required double rampSlope,
+  int maxLevel = decoySimilarityRampMaxLevel,
+}) {
+  if (level < 1) {
+    throw ArgumentError.value(level, 'level', 'Level starts at 1.');
+  }
+  final (lo, hi) = _normalizedAdvancedDecoyBounds(minDecoys, maxDecoys);
+  final progress = decoySimilarityRampProgress(
+    level: level,
+    rampSlope: rampSlope,
+    maxLevel: maxLevel,
+  );
+  return (lo + (hi - lo) * progress).round();
+}
+
+/// Board choice count: stepped [choiceCountForLevel] in basic play; ramped decoys
+/// when [levelBasedProximity] is true.
+int resolveChoiceCountForLevel({
+  required int level,
+  required bool levelBasedProximity,
+  int minDecoys = advancedDecoysMinDefault,
+  int maxDecoys = advancedDecoysMaxDefault,
+  double decoyCountRampSlope = advancedDecoysRampSlopeDefault,
+  int maxLevel = decoySimilarityRampMaxLevel,
+}) {
+  if (!levelBasedProximity) return choiceCountForLevel(level);
+  return decoyCountForAdvancedLevel(
+        level: level,
+        minDecoys: minDecoys,
+        maxDecoys: maxDecoys,
+        rampSlope: decoyCountRampSlope,
+        maxLevel: maxLevel,
+      ) +
+      1;
+}
+
 /// Slider values at 1 mean instant max (infinite ramp slope).
 const double _instantRampSlopeThreshold = 0.999;
 
@@ -261,6 +323,9 @@ BuiltRound buildRound({
   double decoySimilarityMax = 1,
   double decoySimilarityRampSlope = 0.5,
   bool levelBasedProximity = false,
+  int advancedDecoysMin = advancedDecoysMinDefault,
+  int advancedDecoysMax = advancedDecoysMaxDefault,
+  double advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
   Iterable<IconLayerAnimationType>? animationPool,
 }) {
   final rng = random ?? Random();
@@ -274,6 +339,9 @@ BuiltRound buildRound({
       decoySimilarityMax: decoySimilarityMax,
       decoySimilarityRampSlope: decoySimilarityRampSlope,
       levelBasedProximity: levelBasedProximity,
+      advancedDecoysMin: advancedDecoysMin,
+      advancedDecoysMax: advancedDecoysMax,
+      advancedDecoysRampSlope: advancedDecoysRampSlope,
       animationPool: animationPool,
     );
   } on StateError catch (error) {
@@ -297,8 +365,18 @@ BuiltRound _buildRoundOnce({
   required double decoySimilarityMax,
   required double decoySimilarityRampSlope,
   required bool levelBasedProximity,
+  required int advancedDecoysMin,
+  required int advancedDecoysMax,
+  required double advancedDecoysRampSlope,
   Iterable<IconLayerAnimationType>? animationPool,
 }) {
+  final choiceCount = resolveChoiceCountForLevel(
+    level: level,
+    levelBasedProximity: levelBasedProximity,
+    minDecoys: advancedDecoysMin,
+    maxDecoys: advancedDecoysMax,
+    decoyCountRampSlope: advancedDecoysRampSlope,
+  );
   final original = _randomOriginal(rng);
   final effectiveSimilarity = activeDecoySimilarityForLevel(
     level: level,
@@ -316,12 +394,14 @@ BuiltRound _buildRoundOnce({
     decoyChoices = _buildSnapshotDecoys(
       original: original,
       baseline: baseline,
+      decoyCount: choiceCount - 1,
       level: level,
       rng: rng,
     );
   } else {
     final assemblies = _mutateOriginal(
       original,
+      choiceCount - 1,
       level,
       rng,
       changes,
@@ -338,10 +418,9 @@ BuiltRound _buildRoundOnce({
     ];
   }
 
-  final expected = choiceCountForLevel(level);
-  if (decoyChoices.length + 1 != expected) {
+  if (decoyChoices.length + 1 != choiceCount) {
     throw StateError(
-      'Built ${decoyChoices.length + 1} choices, expected $expected.',
+      'Built ${decoyChoices.length + 1} choices, expected $choiceCount.',
     );
   }
   _requireAppearancesDiffer(baseline, decoyChoices);
@@ -374,10 +453,11 @@ void _requireAppearancesDiffer(
 List<RoundChoice> _buildSnapshotDecoys({
   required Assembly original,
   required IconSnapshot baseline,
+  required int decoyCount,
   required int level,
   required Random rng,
 }) {
-  final count = choiceCountForLevel(level) - 1;
+  final count = decoyCount;
   final kinds = List<SingleVisualDiffKind>.from(singleVisualDiffKinds)
     ..shuffle(rng);
   final layer0Colors = separatedDecoyColors(original.color);
@@ -459,6 +539,7 @@ enum _Field { body, top, side, hole, color, pulse }
 /// or [colorCap]; the caller does.
 List<Assembly> _mutateOriginal(
   Assembly original,
+  int decoyCount,
   int level,
   Random rng,
   int changes,
@@ -477,7 +558,7 @@ List<Assembly> _mutateOriginal(
   } else {
     pool.shuffle(rng);
   }
-  final count = choiceCountForLevel(level) - 1;
+  final count = decoyCount;
   final picked = <Assembly>[];
   final used = <Assembly>{original};
   for (final candidate in pool) {

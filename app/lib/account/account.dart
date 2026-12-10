@@ -1,3 +1,5 @@
+import 'package:gizmo_rules/gizmo_rules.dart';
+
 /// A player account.
 ///
 /// [firebaseId] is the Firebase Auth user id. It stays null until sign-in
@@ -15,6 +17,9 @@ class GizmoAccount {
     this.decoySimilarityMax = 1,
     this.decoySimilarityRampSlope = 0.5,
     this.levelBasedProximity = false,
+    this.advancedDecoysMin = advancedDecoysMinDefault,
+    this.advancedDecoysMax = advancedDecoysMaxDefault,
+    this.advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
   });
 
   static const defaultPictureId = 'disc';
@@ -46,6 +51,15 @@ class GizmoAccount {
   /// by level. When false, only [decoySimilarity] applies.
   final bool levelBasedProximity;
 
+  /// Min decoys on the board when [levelBasedProximity] is on (level 1 band).
+  final int advancedDecoysMin;
+
+  /// Max decoys at high levels when [levelBasedProximity] is on.
+  final int advancedDecoysMax;
+
+  /// Ramp steepness 0..1 for decoy count (same curve as similarity ramp).
+  final double advancedDecoysRampSlope;
+
   bool get signedIn => firebaseId != null && firebaseId!.isNotEmpty;
 
   bool get playingAdmin => admin && adminMode;
@@ -64,6 +78,9 @@ class GizmoAccount {
     double? decoySimilarityMax,
     double? decoySimilarityRampSlope,
     bool? levelBasedProximity,
+    int? advancedDecoysMin,
+    int? advancedDecoysMax,
+    double? advancedDecoysRampSlope,
   }) {
     return GizmoAccount(
       firebaseId: clearFirebaseId ? null : (firebaseId ?? this.firebaseId),
@@ -78,6 +95,10 @@ class GizmoAccount {
       decoySimilarityRampSlope:
           decoySimilarityRampSlope ?? this.decoySimilarityRampSlope,
       levelBasedProximity: levelBasedProximity ?? this.levelBasedProximity,
+      advancedDecoysMin: advancedDecoysMin ?? this.advancedDecoysMin,
+      advancedDecoysMax: advancedDecoysMax ?? this.advancedDecoysMax,
+      advancedDecoysRampSlope:
+          advancedDecoysRampSlope ?? this.advancedDecoysRampSlope,
     );
   }
 }

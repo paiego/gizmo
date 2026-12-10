@@ -72,6 +72,9 @@ class PlayScreen extends StatefulWidget {
     this.decoySimilarityMax = 1,
     this.decoySimilarityRampSlope = 0.5,
     this.levelBasedProximity = false,
+    this.advancedDecoysMin = advancedDecoysMinDefault,
+    this.advancedDecoysMax = advancedDecoysMaxDefault,
+    this.advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
     this.materializeAnimationPool,
   });
 
@@ -83,6 +86,9 @@ class PlayScreen extends StatefulWidget {
   final double decoySimilarityMax;
   final double decoySimilarityRampSlope;
   final bool levelBasedProximity;
+  final int advancedDecoysMin;
+  final int advancedDecoysMax;
+  final double advancedDecoysRampSlope;
   final List<IconLayerAnimationType>? materializeAnimationPool;
 
   /// Firebase user id this run is allowed to score. Null on the online path
@@ -126,6 +132,9 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
           decoySimilarityMax: widget.decoySimilarityMax,
           decoySimilarityRampSlope: widget.decoySimilarityRampSlope,
           levelBasedProximity: widget.levelBasedProximity,
+          advancedDecoysMin: widget.advancedDecoysMin,
+          advancedDecoysMax: widget.advancedDecoysMax,
+          advancedDecoysRampSlope: widget.advancedDecoysRampSlope,
           materializeAnimationPool: widget.materializeAnimationPool,
         );
     _look = AnimationController(vsync: this, duration: _lookTime)
@@ -269,6 +278,9 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
             decoySimilarityMax: widget.decoySimilarityMax,
             decoySimilarityRampSlope: widget.decoySimilarityRampSlope,
             levelBasedProximity: widget.levelBasedProximity,
+            advancedDecoysMin: widget.advancedDecoysMin,
+            advancedDecoysMax: widget.advancedDecoysMax,
+            advancedDecoysRampSlope: widget.advancedDecoysRampSlope,
             userId: widget.userId,
             localOnly: widget.localOnly,
             scores: widget.scores,

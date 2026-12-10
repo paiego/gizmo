@@ -308,6 +308,104 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _apply(_account.copyWith(decoySimilarityRampSlope: value))
                   : null,
             ),
+            const SizedBox(height: 16),
+            Text('Advanced decoy count', style: TextStyle(color: look.ink)),
+            const SizedBox(height: 4),
+            Text(
+              'When level-based proximity is on, decoys ramp between min and max '
+              'by level (same curve as similarity ramp).',
+              style: TextStyle(color: look.muted),
+            ),
+            const SizedBox(height: 8),
+            Text('Min decoys', style: TextStyle(color: look.muted)),
+            Text(
+              '${_account.advancedDecoysMin}',
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-decoys-min'),
+              value: _account.advancedDecoysMin
+                  .toDouble()
+                  .clamp(
+                    advancedDecoysSliderMin.toDouble(),
+                    advancedDecoysSliderMax.toDouble(),
+                  ),
+              min: advancedDecoysSliderMin.toDouble(),
+              max: advancedDecoysSliderMax.toDouble(),
+              divisions: advancedDecoysSliderMax - advancedDecoysSliderMin,
+              activeColor: look.ink,
+              label: '${_account.advancedDecoysMin}',
+              onChanged: _account.levelBasedProximity
+                  ? (value) {
+                      final next = value.round();
+                      _apply(
+                        _account.copyWith(
+                          advancedDecoysMin: next,
+                          advancedDecoysMax: next > _account.advancedDecoysMax
+                              ? next
+                              : _account.advancedDecoysMax,
+                        ),
+                      );
+                    }
+                  : null,
+            ),
+            Text('Max decoys', style: TextStyle(color: look.muted)),
+            Text(
+              '${_account.advancedDecoysMax}',
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-decoys-max'),
+              value: _account.advancedDecoysMax
+                  .toDouble()
+                  .clamp(
+                    advancedDecoysSliderMin.toDouble(),
+                    advancedDecoysSliderMax.toDouble(),
+                  ),
+              min: advancedDecoysSliderMin.toDouble(),
+              max: advancedDecoysSliderMax.toDouble(),
+              divisions: advancedDecoysSliderMax - advancedDecoysSliderMin,
+              activeColor: look.ink,
+              label: '${_account.advancedDecoysMax}',
+              onChanged: _account.levelBasedProximity
+                  ? (value) {
+                      final next = value.round();
+                      _apply(
+                        _account.copyWith(
+                          advancedDecoysMax: next,
+                          advancedDecoysMin: next < _account.advancedDecoysMin
+                              ? next
+                              : _account.advancedDecoysMin,
+                        ),
+                      );
+                    }
+                  : null,
+            ),
+            Text('Decoy count slope', style: TextStyle(color: look.muted)),
+            Text(
+              _rampSlopeLabel(_account.advancedDecoysRampSlope),
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-decoys-ramp-slope'),
+              value: _account.advancedDecoysRampSlope
+                  .clamp(0.0, 1.0)
+                  .toDouble(),
+              min: 0,
+              max: 1,
+              activeColor: look.ink,
+              onChanged: _account.levelBasedProximity
+                  ? (value) => _apply(
+                        _account.copyWith(advancedDecoysRampSlope: value),
+                      )
+                  : null,
+            ),
             if (_layerAnimations != null) ...[
               const SizedBox(height: 8),
               Text('Layer animations', style: TextStyle(color: look.ink)),

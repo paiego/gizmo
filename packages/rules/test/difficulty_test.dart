@@ -255,6 +255,64 @@ void main() {
     );
   });
 
+  test('advanced decoy count ramps monotonically between min and max', () {
+    var previous = decoyCountForAdvancedLevel(
+      level: 1,
+      minDecoys: 2,
+      maxDecoys: 7,
+      rampSlope: 0.5,
+    );
+    for (var level = 2; level <= decoySimilarityRampMaxLevel; level++) {
+      final next = decoyCountForAdvancedLevel(
+        level: level,
+        minDecoys: 2,
+        maxDecoys: 7,
+        rampSlope: 0.5,
+      );
+      expect(next, greaterThanOrEqualTo(previous));
+      previous = next;
+    }
+    expect(
+      decoyCountForAdvancedLevel(
+        level: 1,
+        minDecoys: 2,
+        maxDecoys: 7,
+        rampSlope: 0,
+      ),
+      2,
+    );
+    expect(
+      decoyCountForAdvancedLevel(
+        level: 19,
+        minDecoys: 2,
+        maxDecoys: 7,
+        rampSlope: 0,
+      ),
+      2,
+    );
+    expect(
+      decoyCountForAdvancedLevel(
+        level: 1,
+        minDecoys: 2,
+        maxDecoys: 7,
+        rampSlope: 1,
+      ),
+      7,
+    );
+    expect(
+      resolveChoiceCountForLevel(level: 5, levelBasedProximity: false),
+      choiceCountForLevel(5),
+    );
+    expect(
+      resolveChoiceCountForLevel(level: 1, levelBasedProximity: true),
+      3,
+    );
+    expect(
+      resolveChoiceCountForLevel(level: 19, levelBasedProximity: true),
+      8,
+    );
+  });
+
   test('decoy similarity ramp progress edge cases', () {
     expect(decoySimilarityRampProgress(level: 1, rampSlope: 0), 0);
     expect(decoySimilarityRampProgress(level: 19, rampSlope: 0), 0);
@@ -315,7 +373,7 @@ void main() {
           decoySimilarityRampSlope: 0.5,
           levelBasedProximity: true,
         );
-        expectRoundShape(round, level);
+        expectRoundShape(round, level, levelBasedProximity: true);
         for (final decoy in decoyChoicesOf(round)) {
           if (effective >= 0.75) {
             expect(
@@ -601,8 +659,24 @@ List<RoundChoice> decoyChoicesOf(BuiltRound round) => [
         if (choice.appearance != round.baseline) choice,
     ];
 
-void expectRoundShape(BuiltRound round, int level) {
-  expect(round.choiceCount, choiceCountForLevel(level));
+void expectRoundShape(
+  BuiltRound round,
+  int level, {
+  bool levelBasedProximity = false,
+  int minDecoys = advancedDecoysMinDefault,
+  int maxDecoys = advancedDecoysMaxDefault,
+  double decoyCountRampSlope = advancedDecoysRampSlopeDefault,
+}) {
+  expect(
+    round.choiceCount,
+    resolveChoiceCountForLevel(
+      level: level,
+      levelBasedProximity: levelBasedProximity,
+      minDecoys: minDecoys,
+      maxDecoys: maxDecoys,
+      decoyCountRampSlope: decoyCountRampSlope,
+    ),
+  );
   expect(round.indexOfOriginal(), greaterThanOrEqualTo(0));
   expect(
     round.choices.map((c) => c.appearance).toSet(),

@@ -1,3 +1,4 @@
+import 'package:gizmo_rules/gizmo_rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../name_store.dart';
@@ -37,6 +38,9 @@ class AccountRepository {
   static const decoySimilarityMaxKey = 'decoy_similarity_max';
   static const decoySimilarityRampSlopeKey = 'decoy_similarity_ramp_slope';
   static const levelBasedProximityKey = 'level_based_proximity';
+  static const advancedDecoysMinKey = 'advanced_decoys_min';
+  static const advancedDecoysMaxKey = 'advanced_decoys_max';
+  static const advancedDecoysRampSlopeKey = 'advanced_decoys_ramp_slope';
 
   Future<GizmoAccount> read() async {
     final prefs = await SharedPreferences.getInstance();
@@ -56,6 +60,18 @@ class AccountRepository {
       decoySimilarityRampSlope:
           _similarity(prefs.getDouble(decoySimilarityRampSlopeKey), 0.5),
       levelBasedProximity: prefs.getBool(levelBasedProximityKey) ?? false,
+      advancedDecoysMin: _decoyCount(
+        prefs.getInt(advancedDecoysMinKey),
+        advancedDecoysMinDefault,
+      ),
+      advancedDecoysMax: _decoyCount(
+        prefs.getInt(advancedDecoysMaxKey),
+        advancedDecoysMaxDefault,
+      ),
+      advancedDecoysRampSlope: _similarity(
+        prefs.getDouble(advancedDecoysRampSlopeKey),
+        advancedDecoysRampSlopeDefault,
+      ),
     );
   }
 
@@ -89,6 +105,23 @@ class AccountRepository {
       _similarity(account.decoySimilarityRampSlope, 0.5),
     );
     await prefs.setBool(levelBasedProximityKey, account.levelBasedProximity);
+    await prefs.setInt(
+      advancedDecoysMinKey,
+      _decoyCount(account.advancedDecoysMin, advancedDecoysMinDefault),
+    );
+    await prefs.setInt(
+      advancedDecoysMaxKey,
+      _decoyCount(account.advancedDecoysMax, advancedDecoysMaxDefault),
+    );
+    await prefs.setDouble(
+      advancedDecoysRampSlopeKey,
+      _similarity(account.advancedDecoysRampSlope, advancedDecoysRampSlopeDefault),
+    );
+  }
+
+  static int _decoyCount(int? value, int fallback) {
+    if (value == null) return fallback;
+    return value.clamp(advancedDecoysSliderMin, advancedDecoysSliderMax);
   }
 
   static double _similarity(double? value, [double fallback = 0]) {

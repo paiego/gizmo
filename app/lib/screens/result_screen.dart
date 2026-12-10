@@ -22,6 +22,9 @@ class ResultScreen extends StatefulWidget {
     this.decoySimilarityMax = 1,
     this.decoySimilarityRampSlope = 0.5,
     this.levelBasedProximity = false,
+    this.advancedDecoysMin = advancedDecoysMinDefault,
+    this.advancedDecoysMax = advancedDecoysMaxDefault,
+    this.advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
   });
 
   final String playerName;
@@ -35,6 +38,9 @@ class ResultScreen extends StatefulWidget {
   final double decoySimilarityMax;
   final double decoySimilarityRampSlope;
   final bool levelBasedProximity;
+  final int advancedDecoysMin;
+  final int advancedDecoysMax;
+  final double advancedDecoysRampSlope;
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -192,6 +198,10 @@ class _ResultScreenState extends State<ResultScreen> {
                                 decoySimilarityRampSlope:
                                     widget.decoySimilarityRampSlope,
                                 levelBasedProximity: widget.levelBasedProximity,
+                                advancedDecoysMin: widget.advancedDecoysMin,
+                                advancedDecoysMax: widget.advancedDecoysMax,
+                                advancedDecoysRampSlope:
+                                    widget.advancedDecoysRampSlope,
                                 userId: widget.userId,
                                 localOnly: widget.localOnly,
                                 scores: widget.scores,
