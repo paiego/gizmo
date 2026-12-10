@@ -32,6 +32,9 @@ enum IconLayerAnimationEasing {
 ///
 /// [ShimmerAnimationParams.random] draw order is fixed; codec and tests depend
 /// on it.
+/// Quantized shimmer fragment pixel block size (2×2 or 3×3).
+const int shimmerPixelBlockSizeDefault = 3;
+
 class ShimmerAnimationParams {
   const ShimmerAnimationParams({
     this.stopCount = 0,
@@ -49,6 +52,7 @@ class ShimmerAnimationParams {
     this.saturationMixCap = 0,
     this.whitenMixCap = 0,
     this.instanceSeed = 0,
+    this.pixelBlockSize = shimmerPixelBlockSizeDefault,
   });
 
   static const empty = ShimmerAnimationParams();
@@ -71,13 +75,15 @@ class ShimmerAnimationParams {
   final double saturationMixCap;
   final double whitenMixCap;
   final int instanceSeed;
+  final int pixelBlockSize;
 
   /// Fully random exploration params — no clamps or curated ranges.
   ///
   /// Draw order: stopCount, stopColors×4, phaseOffsetScale,
   /// periodJitterDepth, brightnessSwingAmplitude, stepVsBlend, blendSharpness,
   /// stepCount, spatialGrainFrequency, coverageThreshold, directionalBiasAngle,
-  /// directionalBiasWeight, saturationMixCap, whitenMixCap, instanceSeed.
+  /// directionalBiasWeight, saturationMixCap, whitenMixCap, instanceSeed,
+  /// pixelBlockSize (2 or 3).
   factory ShimmerAnimationParams.random(math.Random random) {
     final stopCount = random.nextInt(1 << 31);
     final stopColors = List<int>.generate(
@@ -100,6 +106,7 @@ class ShimmerAnimationParams {
       saturationMixCap: random.nextDouble(),
       whitenMixCap: random.nextDouble(),
       instanceSeed: random.nextInt(1 << 31),
+      pixelBlockSize: random.nextBool() ? 2 : 3,
     );
   }
 
@@ -120,15 +127,23 @@ class ShimmerAnimationParams {
       saturationMixCap,
       whitenMixCap,
       instanceSeed,
+      normalizeShimmerPixelBlockSize(pixelBlockSize),
     ];
   }
 
-  static ShimmerAnimationParams decodeWire(List<num> vector, int offset) {
+  static ShimmerAnimationParams decodeWire(
+    List<num> vector,
+    int offset, {
+    required int wireFieldCount,
+  }) {
     final colors = <int>[
       for (var i = 0; i < shimmerStopSlotCount; i++)
         vector[offset + 1 + i].toInt(),
     ];
     final base = offset + 1 + shimmerStopSlotCount;
+    final pixelBlockSize = wireFieldCount >= shimmerAnimationWireFieldCount
+        ? normalizeShimmerPixelBlockSize(vector[base + 13].toInt())
+        : shimmerPixelBlockSizeDefault;
     return ShimmerAnimationParams(
       stopCount: vector[offset].toInt(),
       stopColors: colors,
@@ -145,6 +160,7 @@ class ShimmerAnimationParams {
       saturationMixCap: vector[base + 10].toDouble(),
       whitenMixCap: vector[base + 11].toDouble(),
       instanceSeed: vector[base + 12].toInt(),
+      pixelBlockSize: pixelBlockSize,
     );
   }
 
@@ -165,7 +181,8 @@ class ShimmerAnimationParams {
       other.directionalBiasWeight == directionalBiasWeight &&
       other.saturationMixCap == saturationMixCap &&
       other.whitenMixCap == whitenMixCap &&
-      other.instanceSeed == instanceSeed;
+      other.instanceSeed == instanceSeed &&
+      other.pixelBlockSize == pixelBlockSize;
 
   @override
   int get hashCode => Object.hashAll([
@@ -184,8 +201,11 @@ class ShimmerAnimationParams {
         saturationMixCap,
         whitenMixCap,
         instanceSeed,
+        pixelBlockSize,
       ]);
 }
+
+int normalizeShimmerPixelBlockSize(int value) => value == 2 ? 2 : 3;
 
 bool _listEq(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
@@ -195,9 +215,12 @@ bool _listEq(List<int> a, List<int> b) {
   return true;
 }
 
-/// Shimmer fields appended per layer on v4+ vectors.
-const int shimmerAnimationWireFieldCount =
+/// Shimmer fields on v4 snapshot vectors (no [ShimmerAnimationParams.pixelBlockSize]).
+const int shimmerAnimationWireFieldCountV4 =
     1 + ShimmerAnimationParams.shimmerStopSlotCount + 13;
+
+/// Shimmer fields appended per layer on v5+ vectors.
+const int shimmerAnimationWireFieldCount = shimmerAnimationWireFieldCountV4 + 1;
 
 /// Animation descriptor stored on each [IconShape].
 class IconLayerAnimationDescriptor {
@@ -240,8 +263,16 @@ const int iconLayerWireFieldCountV3 =
     iconShapePaintFieldCount + iconLayerAnimationWireFieldCount;
 
 /// Per-layer field count on v4 snapshot vectors (paint + animation + shimmer).
+const int iconLayerWireFieldCountV4 =
+    iconLayerWireFieldCountV3 + shimmerAnimationWireFieldCountV4;
+
+/// Per-layer field count on v5+ snapshot vectors.
 const int iconLayerWireFieldCount =
     iconLayerWireFieldCountV3 + shimmerAnimationWireFieldCount;
+
+/// Gallery-only: probability the animated layer is shimmer (play uses uniform
+/// type pick in [applySingleRandomLayerAnimation]).
+const double galleryShimmerAnimationProbability = 0.4;
 
 /// Deprecated v2 trailer: animated layer index when no per-layer fields.
 const int iconLayerAnimationLegacyNone = -1;

@@ -41,10 +41,10 @@ void main() {
   });
 
   group('icon layer animation codec', () {
-    test('materialized icons encode one animated layer in v4 vector', () {
+    test('materialized icons encode one animated layer in v5 vector', () {
       final snapshot = materializeIcon(legalAssemblies().first);
       final vec = encodeIconSnapshot(snapshot);
-      expect(vec.length, _iconSnapshotV4Length);
+      expect(vec.length, _iconSnapshotV5Length);
       expect(vec.first, iconCodecVersion);
       var animatedCount = 0;
       for (var layer = 0; layer < 3; layer++) {
@@ -53,6 +53,24 @@ void main() {
       }
       expect(animatedCount, 1);
       expect(decodeIconSnapshot(encodeIconSnapshot(snapshot)), snapshot);
+    });
+
+    test('v4 snapshot vectors decode with default 3x3 shimmer blocks', () {
+      final snapshot = materializeIcon(legalAssemblies().first);
+      final v5 = encodeIconSnapshot(snapshot);
+      final v4 = <num>[4];
+      for (var layer = 0; layer < 3; layer++) {
+        final offset = 1 + layer * iconLayerWireFieldCount;
+        v4.addAll(v5.sublist(offset, offset + iconLayerWireFieldCountV4));
+      }
+      expect(v4.length, _iconSnapshotV4Length);
+      final decoded = decodeIconSnapshot(v4);
+      expect(decoded.layers.length, 3);
+      for (final layer in decoded.layers) {
+        if (layer.animation.type == IconLayerAnimationType.shimmer) {
+          expect(layer.animation.shimmer.pixelBlockSize, 3);
+        }
+      }
     });
 
     test('v3 vectors decode with empty shimmer params', () {
@@ -105,8 +123,14 @@ void main() {
       final snapshot = IconSnapshot(layers);
       final vec = encodeIconSnapshot(snapshot);
       expect(vec[1 + 7], IconLayerAnimationType.pulse.index);
-      expect(vec[1 + 10 + 7], IconLayerAnimationType.rotate.index);
-      expect(vec[1 + 20 + 7], IconLayerAnimationType.none.index);
+      expect(
+        vec[1 + iconLayerWireFieldCount + 7],
+        IconLayerAnimationType.rotate.index,
+      );
+      expect(
+        vec[1 + iconLayerWireFieldCount * 2 + 7],
+        IconLayerAnimationType.none.index,
+      );
       expect(decodeIconSnapshot(vec), snapshot);
     });
 
@@ -246,3 +270,4 @@ const _iconSnapshotV1Length = 22;
 const _iconSnapshotV2Length = 26;
 const _iconSnapshotV3Length = 31;
 const _iconSnapshotV4Length = 85;
+const _iconSnapshotV5Length = 88;

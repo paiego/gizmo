@@ -70,6 +70,36 @@ void main() {
           reason: 'catalog should materialize shimmer at least once');
     });
 
+    test('gallery materialization biases shimmer', () {
+      var shimmerCount = 0;
+      for (final assembly in legalAssemblies().take(400)) {
+        final snapshot = materializeIconForGallery(assembly);
+        final index = _animatedLayerIndex(snapshot)!;
+        if (snapshot.layers[index].animation.type ==
+            IconLayerAnimationType.shimmer) {
+          shimmerCount++;
+        }
+      }
+      expect(
+        shimmerCount,
+        greaterThan(100),
+        reason: 'gallery should show shimmer much more than uniform ~8%',
+      );
+    });
+
+    test('play materialization keeps uniform animation types', () {
+      var shimmerCount = 0;
+      for (final assembly in legalAssemblies().take(400)) {
+        final snapshot = materializeIcon(assembly);
+        final index = _animatedLayerIndex(snapshot)!;
+        if (snapshot.layers[index].animation.type ==
+            IconLayerAnimationType.shimmer) {
+          shimmerCount++;
+        }
+      }
+      expect(shimmerCount, lessThan(80));
+    });
+
     test('applySingleRandomLayerAnimation respects rng', () {
       const layers = [
         IconShape(

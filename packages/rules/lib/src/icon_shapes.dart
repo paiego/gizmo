@@ -230,8 +230,31 @@ bool iconSnapshotPolygonColorGapSatisfied(IconSnapshot snapshot) {
   return true;
 }
 
+typedef _LayerAnimationPicker = IconLayerAnimationType Function(
+  List<IconLayerAnimationType> animatedTypes,
+  math.Random random,
+);
+
 /// Materializes three layers from [assembly]. Seed runs only here.
 IconSnapshot materializeIcon(Assembly assembly) {
+  return _materializeIconInternal(
+    assembly,
+  );
+}
+
+/// Gallery icons: same paint/materialization as play, but [galleryShimmerAnimationProbability]
+/// shimmer instead of a uniform random animation type.
+IconSnapshot materializeIconForGallery(Assembly assembly) {
+  return _materializeIconInternal(
+    assembly,
+    pickAnimationType: _pickGalleryAnimationType,
+  );
+}
+
+IconSnapshot _materializeIconInternal(
+  Assembly assembly, {
+  _LayerAnimationPicker? pickAnimationType,
+}) {
   final geometry = [
     _shapeGeometry(assembly, 0, 20, 27, 3.5, 6.5),
     _shapeGeometry(assembly, 1, 10, 16, 2.0, 4.0),
@@ -241,10 +264,14 @@ IconSnapshot materializeIcon(Assembly assembly) {
   for (var attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       final layers = _materializeLayerColors(assembly, geometry, attempt);
-      final animatedLayers = applySingleRandomLayerAnimation(
-        layers,
-        math.Random(_seed(assembly, 991) + attempt * 41),
-      );
+      final rng = math.Random(_seed(assembly, 991) + attempt * 41);
+      final animatedLayers = pickAnimationType == null
+          ? applySingleRandomLayerAnimation(layers, rng)
+          : applyLayerAnimationWithType(
+              layers,
+              rng,
+              pickAnimationType(animatedIconLayerAnimationTypes, rng),
+            );
       final snapshot = IconSnapshot(animatedLayers);
       if (iconSnapshotPolygonColorGapSatisfied(snapshot)) return snapshot;
     } on StateError {
@@ -254,6 +281,19 @@ IconSnapshot materializeIcon(Assembly assembly) {
   throw StateError(
     'Could not assign separated polygon colors for $assembly.',
   );
+}
+
+IconLayerAnimationType _pickGalleryAnimationType(
+  List<IconLayerAnimationType> animatedTypes,
+  math.Random random,
+) {
+  if (random.nextDouble() < galleryShimmerAnimationProbability) {
+    return IconLayerAnimationType.shimmer;
+  }
+  final nonShimmer = animatedTypes
+      .where((t) => t != IconLayerAnimationType.shimmer)
+      .toList();
+  return nonShimmer[random.nextInt(nonShimmer.length)];
 }
 
 List<IconShape> _materializeLayerColors(
@@ -298,6 +338,17 @@ List<IconShape> applySingleRandomLayerAnimation(
   }
   final animatedTypes = animatedIconLayerAnimationTypes;
   final type = animatedTypes[random.nextInt(animatedTypes.length)];
+  return applyLayerAnimationWithType(layers, random, type);
+}
+
+List<IconShape> applyLayerAnimationWithType(
+  List<IconShape> layers,
+  math.Random random,
+  IconLayerAnimationType type,
+) {
+  if (layers.length != 3) {
+    throw ArgumentError.value(layers.length, 'layers', 'expected 3 shapes');
+  }
   final animatedLayer = type == IconLayerAnimationType.shimmer
       ? shimmerReleaseAnimatedLayerIndex
       : random.nextInt(3);

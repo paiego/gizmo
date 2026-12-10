@@ -263,6 +263,10 @@ class IconPainter extends CustomPainter {
     shader.setFloat(i++, params.saturationMixCap);
     shader.setFloat(i++, params.whitenMixCap);
     shader.setFloat(i++, params.instanceSeed.toDouble());
+    shader.setFloat(
+      i++,
+      normalizeShimmerPixelBlockSize(params.pixelBlockSize).toDouble(),
+    );
   }
 
   Paint _paint(IconShape shape, double scale, LayerMotion motion) {

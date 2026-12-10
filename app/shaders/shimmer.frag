@@ -23,6 +23,7 @@ uniform float uBiasWeight;
 uniform float uSaturationCap;
 uniform float uWhitenCap;
 uniform float uInstanceSeed;
+uniform float uPixelBlockSize;
 
 out vec4 fragColor;
 
@@ -55,10 +56,10 @@ float sampleStops(float t) {
 }
 
 void main() {
-  const float BLOCK = 3.0;
+  float block = max(uPixelBlockSize, 1.0);
   vec2 frag = FlutterFragCoord().xy;
-  vec2 blockPx = floor(frag / BLOCK) * BLOCK;
-  vec2 samplePx = blockPx + vec2(BLOCK * 0.5);
+  vec2 blockPx = floor(frag / block) * block;
+  vec2 samplePx = blockPx + vec2(block * 0.5);
   vec2 uv = samplePx / max(uSize, vec2(1.0));
   vec2 centered = (uv - 0.5) * 2.0;
   float ang = uBiasAngle * 6.2831853;

@@ -3,7 +3,7 @@ import 'icon_animation.dart';
 import 'icon_shapes.dart';
 
 /// Wire format version for [encodeAssembly], [encodeIconSnapshot], etc.
-const int iconCodecVersion = 4;
+const int iconCodecVersion = 5;
 
 /// Oldest snapshot/assembly vectors this decoder accepts.
 const int iconCodecMinVersion = 1;
@@ -22,6 +22,9 @@ int get _iconSnapshotV3Length =>
     1 + _snapshotLayerCount * iconLayerWireFieldCountV3;
 
 int get _iconSnapshotV4Length =>
+    1 + _snapshotLayerCount * iconLayerWireFieldCountV4;
+
+int get _iconSnapshotV5Length =>
     1 + _snapshotLayerCount * iconLayerWireFieldCount;
 
 /// Ordered numeric fields for [assembly] (starts with [iconCodecVersion]).
@@ -66,6 +69,7 @@ List<num> _encodeAnimationFields(IconLayerAnimationDescriptor animation) {
 IconLayerAnimationDescriptor _decodeAnimationFields(
   List<num> vector,
   int offset, {
+  required int layerFieldCount,
   required bool includeShimmer,
 }) {
   final typeIndex = vector[offset].toInt();
@@ -81,10 +85,17 @@ IconLayerAnimationDescriptor _decodeAnimationFields(
       easingIndex >= IconLayerAnimationEasing.values.length) {
     throw FormatException('Invalid animation easing index $easingIndex.');
   }
+  final shimmerOffset = offset + iconLayerAnimationWireFieldCount;
+  final shimmerWireFieldCount = includeShimmer
+      ? layerFieldCount -
+          iconShapePaintFieldCount -
+          iconLayerAnimationWireFieldCount
+      : 0;
   final shimmer = includeShimmer
       ? ShimmerAnimationParams.decodeWire(
           vector,
-          offset + iconLayerAnimationWireFieldCount,
+          shimmerOffset,
+          wireFieldCount: shimmerWireFieldCount,
         )
       : ShimmerAnimationParams.empty;
   return IconLayerAnimationDescriptor(
@@ -123,7 +134,7 @@ IconShape decodeIconLayer(
       'Icon layer needs $layerFieldCount values at offset $offset.',
     );
   }
-  final includeShimmer = layerFieldCount >= iconLayerWireFieldCount;
+  final includeShimmer = layerFieldCount >= iconLayerWireFieldCountV4;
   final shape = IconShape(
     kind: IconShapeKind.values[vector[offset].toInt()],
     radius: vector[offset + 1].toDouble(),
@@ -136,6 +147,7 @@ IconShape decodeIconLayer(
         ? _decodeAnimationFields(
             vector,
             offset + iconShapePaintFieldCount,
+            layerFieldCount: layerFieldCount,
             includeShimmer: includeShimmer,
           )
         : IconLayerAnimationDescriptor.none,
@@ -186,8 +198,9 @@ List<IconShape> _decodeLegacyV2Trailer(List<IconShape> layers, List<num> vector)
 
 /// Frozen paint for three layers (starts with [iconCodecVersion]).
 ///
-/// v4: each layer is [iconLayerWireFieldCount] fields (paint + animation +
-/// shimmer).
+/// v5: each layer is [iconLayerWireFieldCount] fields (paint + animation +
+/// shimmer, including pixel block size).
+/// v4: each layer is [iconLayerWireFieldCountV4] fields (shimmer without block size).
 /// v3: 10 fields per layer (paint + animation), shimmer absent on decode.
 /// v1: 7 paint fields per layer, all animations `none`.
 /// v2 (legacy branch): v1 layers + 4-field snapshot trailer → one animated layer.
@@ -207,6 +220,23 @@ IconSnapshot decodeIconSnapshot(List<num> vector) {
     );
   }
 
+  if (version >= 5) {
+    if (vector.length != _iconSnapshotV5Length) {
+      throw FormatException(
+        'IconSnapshot v5 vector needs $_iconSnapshotV5Length values, got ${vector.length}.',
+      );
+    }
+    final layers = <IconShape>[
+      for (var layer = 0; layer < _snapshotLayerCount; layer++)
+        decodeIconLayer(
+          vector,
+          offset: 1 + layer * iconLayerWireFieldCount,
+          layerFieldCount: iconLayerWireFieldCount,
+        ),
+    ];
+    return IconSnapshot(layers);
+  }
+
   if (version >= 4) {
     if (vector.length != _iconSnapshotV4Length) {
       throw FormatException(
@@ -217,8 +247,8 @@ IconSnapshot decodeIconSnapshot(List<num> vector) {
       for (var layer = 0; layer < _snapshotLayerCount; layer++)
         decodeIconLayer(
           vector,
-          offset: 1 + layer * iconLayerWireFieldCount,
-          layerFieldCount: iconLayerWireFieldCount,
+          offset: 1 + layer * iconLayerWireFieldCountV4,
+          layerFieldCount: iconLayerWireFieldCountV4,
         ),
     ];
     return IconSnapshot(layers);

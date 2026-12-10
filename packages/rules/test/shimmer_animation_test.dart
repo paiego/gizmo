@@ -15,8 +15,31 @@ void main() {
       final params = ShimmerAnimationParams.random(Random(7));
       final wire = params.encodeWire();
       expect(wire.length, shimmerAnimationWireFieldCount);
-      final decoded = ShimmerAnimationParams.decodeWire(wire, 0);
+      final decoded = ShimmerAnimationParams.decodeWire(
+        wire,
+        0,
+        wireFieldCount: shimmerAnimationWireFieldCount,
+      );
       expect(decoded, params);
+    });
+
+    test('v4 wire omits pixel block size and decodes as 3', () {
+      final params = ShimmerAnimationParams.random(Random(3));
+      final wire = params.encodeWire().sublist(0, shimmerAnimationWireFieldCountV4);
+      final decoded = ShimmerAnimationParams.decodeWire(
+        wire,
+        0,
+        wireFieldCount: shimmerAnimationWireFieldCountV4,
+      );
+      expect(decoded.pixelBlockSize, shimmerPixelBlockSizeDefault);
+    });
+
+    test('random picks 2 and 3 pixel blocks', () {
+      final blocks = <int>{};
+      for (var seed = 0; seed < 200; seed++) {
+        blocks.add(ShimmerAnimationParams.random(Random(seed)).pixelBlockSize);
+      }
+      expect(blocks, containsAll(const [2, 3]));
     });
   });
 }

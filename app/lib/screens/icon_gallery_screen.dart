@@ -16,8 +16,13 @@ const double galleryVisibleRows = 3.5;
 const double galleryGap = 12;
 const double galleryPadding = 16;
 
-/// One hundred legal icons that do not paint as the same picture.
+/// One thousand legal icons that do not paint as the same picture.
 final List<Assembly> galleryAssemblies = _pickGallery();
+
+/// Frozen gallery appearances (biased shimmer rate; does not affect play).
+final List<IconSnapshot> galleryAppearances = [
+  for (final assembly in galleryAssemblies) materializeIconForGallery(assembly),
+];
 
 /// Row height that fits [galleryVisibleRows] in [viewportHeight].
 double galleryRowExtent(double viewportHeight) {
@@ -69,6 +74,7 @@ class IconGalleryScreen extends StatelessWidget {
                   child: IconView(
                     key: ValueKey('gallery-icon-$index'),
                     assembly: galleryAssemblies[index],
+                    appearance: galleryAppearances[index],
                     size: iconSize,
                     palette: look.icons,
                   ),
