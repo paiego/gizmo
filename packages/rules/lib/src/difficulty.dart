@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'grammar.dart';
+import 'icon_animation.dart';
 import 'icon_shapes.dart';
 
 /// How many choices a round shows. [level] starts at 1.

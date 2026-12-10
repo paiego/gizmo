@@ -229,6 +229,7 @@ class IconLayerAnimationDescriptor {
     this.durationMs = 0,
     this.easing = IconLayerAnimationEasing.linear,
     this.shimmer = ShimmerAnimationParams.empty,
+    this.slideOffsetAngleRadians = 0,
   });
 
   static const none = IconLayerAnimationDescriptor();
@@ -238,6 +239,9 @@ class IconLayerAnimationDescriptor {
   final IconLayerAnimationEasing easing;
   final ShimmerAnimationParams shimmer;
 
+  /// Oscillation axis for [IconLayerAnimationType.slide] (`cos`/`sin` at materialize).
+  final double slideOffsetAngleRadians;
+
   bool get isAnimated => type != IconLayerAnimationType.none;
 
   @override
@@ -246,10 +250,17 @@ class IconLayerAnimationDescriptor {
       other.type == type &&
       other.durationMs == durationMs &&
       other.easing == easing &&
-      other.shimmer == shimmer;
+      other.shimmer == shimmer &&
+      other.slideOffsetAngleRadians == slideOffsetAngleRadians;
 
   @override
-  int get hashCode => Object.hash(type, durationMs, easing, shimmer);
+  int get hashCode => Object.hash(
+        type,
+        durationMs,
+        easing,
+        shimmer,
+        slideOffsetAngleRadians,
+      );
 }
 
 /// Paint-only field count before animation fields on the wire (v1 layers).
@@ -266,9 +277,16 @@ const int iconLayerWireFieldCountV3 =
 const int iconLayerWireFieldCountV4 =
     iconLayerWireFieldCountV3 + shimmerAnimationWireFieldCountV4;
 
-/// Per-layer field count on v5+ snapshot vectors.
-const int iconLayerWireFieldCount =
+/// Slide angle field appended per layer on v6+ vectors (radians on wire).
+const int iconLayerSlideOffsetAngleWireFieldCount = 1;
+
+/// Per-layer field count on v5 snapshot vectors.
+const int iconLayerWireFieldCountV5 =
     iconLayerWireFieldCountV3 + shimmerAnimationWireFieldCount;
+
+/// Per-layer field count on v6+ snapshot vectors.
+const int iconLayerWireFieldCount =
+    iconLayerWireFieldCountV5 + iconLayerSlideOffsetAngleWireFieldCount;
 
 /// Gallery-only: probability the animated layer is shimmer (play uses uniform
 /// type pick in [applySingleRandomLayerAnimation]).

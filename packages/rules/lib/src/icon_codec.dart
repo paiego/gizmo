@@ -3,7 +3,7 @@ import 'icon_animation.dart';
 import 'icon_shapes.dart';
 
 /// Wire format version for [encodeAssembly], [encodeIconSnapshot], etc.
-const int iconCodecVersion = 5;
+const int iconCodecVersion = 6;
 
 /// Oldest snapshot/assembly vectors this decoder accepts.
 const int iconCodecMinVersion = 1;
@@ -25,6 +25,9 @@ int get _iconSnapshotV4Length =>
     1 + _snapshotLayerCount * iconLayerWireFieldCountV4;
 
 int get _iconSnapshotV5Length =>
+    1 + _snapshotLayerCount * iconLayerWireFieldCountV5;
+
+int get _iconSnapshotV6Length =>
     1 + _snapshotLayerCount * iconLayerWireFieldCount;
 
 /// Ordered numeric fields for [assembly] (starts with [iconCodecVersion]).
@@ -62,6 +65,7 @@ List<num> _encodeAnimationFields(IconLayerAnimationDescriptor animation) {
     animation.type.index,
     animation.durationMs,
     animation.easing.index,
+    animation.slideOffsetAngleRadians,
     ...animation.shimmer.encodeWire(),
   ];
 }
@@ -85,12 +89,18 @@ IconLayerAnimationDescriptor _decodeAnimationFields(
       easingIndex >= IconLayerAnimationEasing.values.length) {
     throw FormatException('Invalid animation easing index $easingIndex.');
   }
-  final shimmerOffset = offset + iconLayerAnimationWireFieldCount;
+  final includeSlideAngle = layerFieldCount >= iconLayerWireFieldCount;
+  final shimmerOffset = offset +
+      iconLayerAnimationWireFieldCount +
+      (includeSlideAngle ? iconLayerSlideOffsetAngleWireFieldCount : 0);
+  final animationTailFieldCount = iconLayerAnimationWireFieldCount +
+      (includeSlideAngle ? iconLayerSlideOffsetAngleWireFieldCount : 0);
   final shimmerWireFieldCount = includeShimmer
-      ? layerFieldCount -
-          iconShapePaintFieldCount -
-          iconLayerAnimationWireFieldCount
+      ? layerFieldCount - iconShapePaintFieldCount - animationTailFieldCount
       : 0;
+  final slideOffsetAngleRadians = includeSlideAngle
+      ? vector[offset + iconLayerAnimationWireFieldCount].toDouble()
+      : 0.0;
   final shimmer = includeShimmer
       ? ShimmerAnimationParams.decodeWire(
           vector,
@@ -103,6 +113,7 @@ IconLayerAnimationDescriptor _decodeAnimationFields(
     durationMs: durationMs,
     easing: IconLayerAnimationEasing.values[easingIndex],
     shimmer: shimmer,
+    slideOffsetAngleRadians: slideOffsetAngleRadians,
   );
 }
 
@@ -198,7 +209,9 @@ List<IconShape> _decodeLegacyV2Trailer(List<IconShape> layers, List<num> vector)
 
 /// Frozen paint for three layers (starts with [iconCodecVersion]).
 ///
-/// v5: each layer is [iconLayerWireFieldCount] fields (paint + animation +
+/// v6: each layer is [iconLayerWireFieldCount] fields (paint + animation +
+/// shimmer + slide angle).
+/// v5: each layer is [iconLayerWireFieldCountV5] fields (paint + animation +
 /// shimmer, including pixel block size).
 /// v4: each layer is [iconLayerWireFieldCountV4] fields (shimmer without block size).
 /// v3: 10 fields per layer (paint + animation), shimmer absent on decode.
@@ -220,6 +233,23 @@ IconSnapshot decodeIconSnapshot(List<num> vector) {
     );
   }
 
+  if (version >= 6) {
+    if (vector.length != _iconSnapshotV6Length) {
+      throw FormatException(
+        'IconSnapshot v6 vector needs $_iconSnapshotV6Length values, got ${vector.length}.',
+      );
+    }
+    final layers = <IconShape>[
+      for (var layer = 0; layer < _snapshotLayerCount; layer++)
+        decodeIconLayer(
+          vector,
+          offset: 1 + layer * iconLayerWireFieldCount,
+          layerFieldCount: iconLayerWireFieldCount,
+        ),
+    ];
+    return IconSnapshot(layers);
+  }
+
   if (version >= 5) {
     if (vector.length != _iconSnapshotV5Length) {
       throw FormatException(
@@ -230,8 +260,8 @@ IconSnapshot decodeIconSnapshot(List<num> vector) {
       for (var layer = 0; layer < _snapshotLayerCount; layer++)
         decodeIconLayer(
           vector,
-          offset: 1 + layer * iconLayerWireFieldCount,
-          layerFieldCount: iconLayerWireFieldCount,
+          offset: 1 + layer * iconLayerWireFieldCountV5,
+          layerFieldCount: iconLayerWireFieldCountV5,
         ),
     ];
     return IconSnapshot(layers);

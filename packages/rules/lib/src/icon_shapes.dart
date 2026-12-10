@@ -372,6 +372,9 @@ List<IconShape> applyLayerAnimationWithType(
   final durationMs = iconLayerAnimationDurationMsMin + random.nextInt(span);
   final easing = IconLayerAnimationEasing
       .values[random.nextInt(IconLayerAnimationEasing.values.length)];
+  final slideOffsetAngleRadians = type == IconLayerAnimationType.slide
+      ? random.nextDouble() * 2 * math.pi
+      : 0.0;
   final descriptor = IconLayerAnimationDescriptor(
     type: type,
     durationMs: durationMs,
@@ -379,6 +382,7 @@ List<IconShape> applyLayerAnimationWithType(
     shimmer: type == IconLayerAnimationType.shimmer
         ? ShimmerAnimationParams.random(random)
         : ShimmerAnimationParams.empty,
+    slideOffsetAngleRadians: slideOffsetAngleRadians,
   );
   return [
     for (var i = 0; i < 3; i++)

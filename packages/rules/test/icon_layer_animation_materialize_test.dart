@@ -144,6 +144,55 @@ void main() {
       }
     });
 
+    test('slide materialization picks a random offset angle', () {
+      const layers = [
+        IconShape(
+          kind: IconShapeKind.circle,
+          radius: 10,
+          rotation: 0,
+          color: ColorId.red,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.square,
+          radius: 8,
+          rotation: 0,
+          color: ColorId.blue,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.triangle,
+          radius: 6,
+          rotation: 0,
+          color: ColorId.teal,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+      ];
+      const pool = [IconLayerAnimationType.slide];
+      final angles = <double>{};
+      for (var seed = 0; seed < 80; seed++) {
+        final animated = applySingleRandomLayerAnimation(
+          layers,
+          Random(seed),
+          animationPool: pool,
+        );
+        final descriptor = animated
+            .map((layer) => layer.animation)
+            .firstWhere((a) => a.isAnimated);
+        angles.add(descriptor.slideOffsetAngleRadians);
+      }
+      expect(angles.length, greaterThan(1));
+      for (final angle in angles) {
+        expect(angle, inInclusiveRange(0, 2 * pi));
+      }
+    });
+
     test('applySingleRandomLayerAnimation respects rng', () {
       const layers = [
         IconShape(

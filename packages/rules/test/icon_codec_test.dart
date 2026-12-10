@@ -41,10 +41,10 @@ void main() {
   });
 
   group('icon layer animation codec', () {
-    test('materialized icons encode one animated layer in v5 vector', () {
+    test('materialized icons encode one animated layer in v6 vector', () {
       final snapshot = materializeIcon(legalAssemblies().first);
       final vec = encodeIconSnapshot(snapshot);
-      expect(vec.length, _iconSnapshotV5Length);
+      expect(vec.length, _iconSnapshotV6Length);
       expect(vec.first, iconCodecVersion);
       var animatedCount = 0;
       for (var layer = 0; layer < 3; layer++) {
@@ -55,13 +55,61 @@ void main() {
       expect(decodeIconSnapshot(encodeIconSnapshot(snapshot)), snapshot);
     });
 
+    test('v5 snapshot vectors decode with zero slide offset angle', () {
+      final snapshot = materializeIcon(legalAssemblies().first);
+      final v6 = encodeIconSnapshot(snapshot);
+      final v5 = <num>[5];
+      for (var layer = 0; layer < 3; layer++) {
+        final off = 1 + layer * iconLayerWireFieldCount;
+        v5.addAll(
+          v6.sublist(
+            off,
+            off + iconShapePaintFieldCount + iconLayerAnimationWireFieldCount,
+          ),
+        );
+        v5.addAll(
+          v6.sublist(
+            off +
+                iconShapePaintFieldCount +
+                iconLayerAnimationWireFieldCount +
+                iconLayerSlideOffsetAngleWireFieldCount,
+            off + iconLayerWireFieldCount,
+          ),
+        );
+      }
+      expect(v5.length, _iconSnapshotV5Length);
+      final decoded = decodeIconSnapshot(v5);
+      expect(decoded.layers.length, 3);
+      for (final layer in decoded.layers) {
+        expect(layer.animation.slideOffsetAngleRadians, 0);
+      }
+    });
+
     test('v4 snapshot vectors decode with default 3x3 shimmer blocks', () {
       final snapshot = materializeIcon(legalAssemblies().first);
-      final v5 = encodeIconSnapshot(snapshot);
+      final v6 = encodeIconSnapshot(snapshot);
       final v4 = <num>[4];
       for (var layer = 0; layer < 3; layer++) {
-        final offset = 1 + layer * iconLayerWireFieldCount;
-        v4.addAll(v5.sublist(offset, offset + iconLayerWireFieldCountV4));
+        final off = 1 + layer * iconLayerWireFieldCount;
+        v4.addAll(
+          v6.sublist(
+            off,
+            off + iconShapePaintFieldCount + iconLayerAnimationWireFieldCount,
+          ),
+        );
+        v4.addAll(
+          v6.sublist(
+            off +
+                iconShapePaintFieldCount +
+                iconLayerAnimationWireFieldCount +
+                iconLayerSlideOffsetAngleWireFieldCount,
+            off +
+                iconShapePaintFieldCount +
+                iconLayerAnimationWireFieldCount +
+                iconLayerSlideOffsetAngleWireFieldCount +
+                shimmerAnimationWireFieldCountV4,
+          ),
+        );
       }
       expect(v4.length, _iconSnapshotV4Length);
       final decoded = decodeIconSnapshot(v4);
@@ -86,11 +134,11 @@ void main() {
           ),
       ];
       final snapshot = IconSnapshot(layers);
-      final v4 = encodeIconSnapshot(snapshot);
+      final v6 = encodeIconSnapshot(snapshot);
       final v3 = <num>[3];
       for (var layer = 0; layer < 3; layer++) {
         final offset = 1 + layer * iconLayerWireFieldCount;
-        v3.addAll(v4.sublist(offset, offset + iconLayerWireFieldCountV3));
+        v3.addAll(v6.sublist(offset, offset + iconLayerWireFieldCountV3));
       }
       expect(v3.length, _iconSnapshotV3Length);
       final decoded = decodeIconSnapshot(v3);
@@ -271,3 +319,4 @@ const _iconSnapshotV2Length = 26;
 const _iconSnapshotV3Length = 31;
 const _iconSnapshotV4Length = 85;
 const _iconSnapshotV5Length = 88;
+const _iconSnapshotV6Length = 91;

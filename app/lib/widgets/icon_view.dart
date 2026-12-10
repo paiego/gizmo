@@ -330,7 +330,14 @@ LayerMotion layerMotion(IconLayerAnimationDescriptor animation, Duration elapsed
       final scale = 1 - 0.65 * t;
       return LayerMotion.still.copyWith(scaleX: scale, scaleY: scale);
     case IconLayerAnimationType.slide:
-      return LayerMotion.still.copyWith(slide: Offset(14 * wave, 0));
+      final magnitude = 14 * wave;
+      final angle = animation.slideOffsetAngleRadians;
+      return LayerMotion.still.copyWith(
+        slide: Offset(
+          magnitude * math.cos(angle),
+          magnitude * math.sin(angle),
+        ),
+      );
     case IconLayerAnimationType.wobble:
       return LayerMotion.still.copyWith(turns: 0.08 * wave);
     case IconLayerAnimationType.flip:
