@@ -41,6 +41,10 @@ class AccountRepository {
   static const advancedDecoysMinKey = 'advanced_decoys_min';
   static const advancedDecoysMaxKey = 'advanced_decoys_max';
   static const advancedDecoysRampSlopeKey = 'advanced_decoys_ramp_slope';
+  static const advancedLookDurationMinMsKey = 'advanced_look_duration_min_ms';
+  static const advancedLookDurationMaxMsKey = 'advanced_look_duration_max_ms';
+  static const advancedLookDurationRampSlopeKey =
+      'advanced_look_duration_ramp_slope';
 
   Future<GizmoAccount> read() async {
     final prefs = await SharedPreferences.getInstance();
@@ -71,6 +75,18 @@ class AccountRepository {
       advancedDecoysRampSlope: _similarity(
         prefs.getDouble(advancedDecoysRampSlopeKey),
         advancedDecoysRampSlopeDefault,
+      ),
+      advancedLookDurationMinMs: _lookDurationMs(
+        prefs.getInt(advancedLookDurationMinMsKey),
+        advancedLookDurationMinMsDefault,
+      ),
+      advancedLookDurationMaxMs: _lookDurationMs(
+        prefs.getInt(advancedLookDurationMaxMsKey),
+        advancedLookDurationMaxMsDefault,
+      ),
+      advancedLookDurationRampSlope: _similarity(
+        prefs.getDouble(advancedLookDurationRampSlopeKey),
+        advancedLookDurationRampSlopeDefault,
       ),
     );
   }
@@ -117,11 +133,40 @@ class AccountRepository {
       advancedDecoysRampSlopeKey,
       _similarity(account.advancedDecoysRampSlope, advancedDecoysRampSlopeDefault),
     );
+    await prefs.setInt(
+      advancedLookDurationMinMsKey,
+      _lookDurationMs(
+        account.advancedLookDurationMinMs,
+        advancedLookDurationMinMsDefault,
+      ),
+    );
+    await prefs.setInt(
+      advancedLookDurationMaxMsKey,
+      _lookDurationMs(
+        account.advancedLookDurationMaxMs,
+        advancedLookDurationMaxMsDefault,
+      ),
+    );
+    await prefs.setDouble(
+      advancedLookDurationRampSlopeKey,
+      _similarity(
+        account.advancedLookDurationRampSlope,
+        advancedLookDurationRampSlopeDefault,
+      ),
+    );
   }
 
   static int _decoyCount(int? value, int fallback) {
     if (value == null) return fallback;
     return value.clamp(advancedDecoysSliderMin, advancedDecoysSliderMax);
+  }
+
+  static int _lookDurationMs(int? value, int fallback) {
+    if (value == null) return fallback;
+    return value.clamp(
+      advancedLookDurationSliderMinMs,
+      advancedLookDurationSliderMaxMs,
+    );
   }
 
   static double _similarity(double? value, [double fallback = 0]) {

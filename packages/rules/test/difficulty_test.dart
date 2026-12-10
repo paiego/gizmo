@@ -255,6 +255,68 @@ void main() {
     );
   });
 
+  test('basic look duration steps down then holds', () {
+    expect(basicLookDurationMs(1), basicLookDurationFullMs);
+    expect(basicLookDurationMs(19), basicLookDurationFullMs ~/ 4);
+    expect(basicLookDurationMs(41), basicLookDurationFullMs ~/ 4);
+    expect(basicLookDurationMs(10), lessThan(basicLookDurationMs(1)));
+  });
+
+  test('advanced look duration ramps monotonically between min and max', () {
+    var previous = lookDurationMsForAdvancedLevel(
+      level: 1,
+      minMs: 750,
+      maxMs: 3000,
+      rampSlope: 0.5,
+    );
+    expect(previous, 750);
+    for (var level = 2; level <= decoySimilarityRampMaxLevel; level++) {
+      final next = lookDurationMsForAdvancedLevel(
+        level: level,
+        minMs: 750,
+        maxMs: 3000,
+        rampSlope: 0.5,
+      );
+      expect(next, greaterThanOrEqualTo(previous));
+      previous = next;
+    }
+    expect(
+      lookDurationMsForAdvancedLevel(
+        level: 19,
+        minMs: 750,
+        maxMs: 3000,
+        rampSlope: 0.5,
+      ),
+      3000,
+    );
+    expect(
+      lookDurationMsForAdvancedLevel(
+        level: 1,
+        minMs: 750,
+        maxMs: 3000,
+        rampSlope: 0,
+      ),
+      750,
+    );
+    expect(
+      lookDurationMsForAdvancedLevel(
+        level: 1,
+        minMs: 750,
+        maxMs: 3000,
+        rampSlope: 1,
+      ),
+      3000,
+    );
+    expect(
+      resolveLookDurationMs(level: 5, levelBasedProximity: false),
+      basicLookDurationMs(5),
+    );
+    expect(
+      resolveLookDurationMs(level: 1, levelBasedProximity: true),
+      750,
+    );
+  });
+
   test('advanced decoy count ramps monotonically between min and max', () {
     var previous = decoyCountForAdvancedLevel(
       level: 1,

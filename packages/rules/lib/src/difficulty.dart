@@ -161,6 +161,91 @@ int resolveChoiceCountForLevel({
       1;
 }
 
+/// Level at which basic look duration reaches one quarter of [fullMs].
+const int basicLookDurationFloorLevel = 19;
+
+/// Look duration at level 1 in basic play (milliseconds).
+const int basicLookDurationFullMs = 3000;
+
+/// Advanced look-duration slider range (milliseconds).
+const int advancedLookDurationMinMsDefault = 750;
+const int advancedLookDurationMaxMsDefault = 3000;
+const int advancedLookDurationSliderMinMs = 500;
+const int advancedLookDurationSliderMaxMs = 8000;
+const double advancedLookDurationRampSlopeDefault = 0.5;
+
+int _clampLookDurationMs(int milliseconds) {
+  return milliseconds.clamp(
+    advancedLookDurationSliderMinMs,
+    advancedLookDurationSliderMaxMs,
+  );
+}
+
+(int, int) _normalizedLookDurationBounds(int minMs, int maxMs) {
+  final a = _clampLookDurationMs(minMs);
+  final b = _clampLookDurationMs(maxMs);
+  if (a <= b) return (a, b);
+  return (b, a);
+}
+
+/// How long the original stays visible in basic play (decreases toward level
+/// [floorLevel], then holds at one quarter of [fullMs]).
+int basicLookDurationMs(
+  int level, {
+  int fullMs = basicLookDurationFullMs,
+  int floorLevel = basicLookDurationFloorLevel,
+}) {
+  if (level < 1) {
+    throw ArgumentError.value(level, 'level', 'Level starts at 1.');
+  }
+  final steps = (level - 1).clamp(0, floorLevel - 1);
+  final drop = fullMs * 3 ~/ 4;
+  final span = floorLevel - 1;
+  if (span <= 0) return fullMs;
+  return fullMs - drop * steps ~/ span;
+}
+
+/// Look duration (ms) at [level] for advanced rounds; ramps min → max by level.
+///
+/// Uses [decoySimilarityRampProgress]: `ms = round(min + (max - min) * f(t))`.
+int lookDurationMsForAdvancedLevel({
+  required int level,
+  required int minMs,
+  required int maxMs,
+  required double rampSlope,
+  int maxLevel = decoySimilarityRampMaxLevel,
+}) {
+  if (level < 1) {
+    throw ArgumentError.value(level, 'level', 'Level starts at 1.');
+  }
+  final (lo, hi) = _normalizedLookDurationBounds(minMs, maxMs);
+  final progress = decoySimilarityRampProgress(
+    level: level,
+    rampSlope: rampSlope,
+    maxLevel: maxLevel,
+  );
+  return (lo + (hi - lo) * progress).round();
+}
+
+/// Look phase duration in milliseconds for the current round.
+int resolveLookDurationMs({
+  required int level,
+  required bool levelBasedProximity,
+  int minMs = advancedLookDurationMinMsDefault,
+  int maxMs = advancedLookDurationMaxMsDefault,
+  double rampSlope = advancedLookDurationRampSlopeDefault,
+  int maxLevel = decoySimilarityRampMaxLevel,
+}) {
+  if (!levelBasedProximity) return basicLookDurationMs(level);
+  return lookDurationMsForAdvancedLevel(
+    level: level,
+    minMs: minMs,
+    maxMs: maxMs,
+    rampSlope: rampSlope,
+    maxLevel: maxLevel,
+  );
+}
+
 /// Slider values at 1 mean instant max (infinite ramp slope).
 const double _instantRampSlopeThreshold = 0.999;
 

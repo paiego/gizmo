@@ -23,10 +23,7 @@ const _animate = false;
 
 enum _Edge { left, right, top, bottom }
 
-const _lookTime = Duration(milliseconds: 3000);
-
-/// Level at which the original is shown for a quarter of [_lookTime].
-const _lookFloorLevel = 19;
+const _lookTime = Duration(milliseconds: basicLookDurationFullMs);
 const _gapTime = Duration(milliseconds: 400);
 const _correctTime = Duration(milliseconds: 400);
 const _travelTime = Duration(milliseconds: 400);
@@ -38,17 +35,6 @@ const _offscreenMargin = 16.0;
 
 double get _travelShare =>
     _travelTime.inMilliseconds / _lookTime.inMilliseconds;
-
-/// How long the original stays up. Level 1 keeps [_lookTime]. Each later
-/// level is shorter, and level [_lookFloorLevel] and after hold at one quarter.
-Duration _lookDuration(int level) {
-  final steps = (level - 1).clamp(0, _lookFloorLevel - 1);
-  final drop = _lookTime.inMilliseconds * 3 ~/ 4;
-  final span = _lookFloorLevel - 1;
-  return Duration(
-    milliseconds: _lookTime.inMilliseconds - drop * steps ~/ span,
-  );
-}
 
 double get _slideEnd => _exitSlide.inMilliseconds / _exitMilliseconds;
 
@@ -75,6 +61,9 @@ class PlayScreen extends StatefulWidget {
     this.advancedDecoysMin = advancedDecoysMinDefault,
     this.advancedDecoysMax = advancedDecoysMaxDefault,
     this.advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
+    this.advancedLookDurationMinMs = advancedLookDurationMinMsDefault,
+    this.advancedLookDurationMaxMs = advancedLookDurationMaxMsDefault,
+    this.advancedLookDurationRampSlope = advancedLookDurationRampSlopeDefault,
     this.materializeAnimationPool,
   });
 
@@ -89,6 +78,9 @@ class PlayScreen extends StatefulWidget {
   final int advancedDecoysMin;
   final int advancedDecoysMax;
   final double advancedDecoysRampSlope;
+  final int advancedLookDurationMinMs;
+  final int advancedLookDurationMaxMs;
+  final double advancedLookDurationRampSlope;
   final List<IconLayerAnimationType>? materializeAnimationPool;
 
   /// Firebase user id this run is allowed to score. Null on the online path
@@ -135,6 +127,9 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
           advancedDecoysMin: widget.advancedDecoysMin,
           advancedDecoysMax: widget.advancedDecoysMax,
           advancedDecoysRampSlope: widget.advancedDecoysRampSlope,
+          advancedLookDurationMinMs: widget.advancedLookDurationMinMs,
+          advancedLookDurationMaxMs: widget.advancedLookDurationMaxMs,
+          advancedLookDurationRampSlope: widget.advancedLookDurationRampSlope,
           materializeAnimationPool: widget.materializeAnimationPool,
         );
     _look = AnimationController(vsync: this, duration: _lookTime)
@@ -181,7 +176,15 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
     _enter.value = 0;
     _cheer.stop();
     _cheer.value = 0;
-    _look.duration = _lookDuration(_session.level);
+    _look.duration = Duration(
+      milliseconds: resolveLookDurationMs(
+        level: _session.level,
+        levelBasedProximity: widget.levelBasedProximity,
+        minMs: widget.advancedLookDurationMinMs,
+        maxMs: widget.advancedLookDurationMaxMs,
+        rampSlope: widget.advancedLookDurationRampSlope,
+      ),
+    );
     _look.forward(from: 0);
     _exit.value = 0;
     if (notify && mounted) setState(() {});
@@ -281,6 +284,9 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
             advancedDecoysMin: widget.advancedDecoysMin,
             advancedDecoysMax: widget.advancedDecoysMax,
             advancedDecoysRampSlope: widget.advancedDecoysRampSlope,
+            advancedLookDurationMinMs: widget.advancedLookDurationMinMs,
+            advancedLookDurationMaxMs: widget.advancedLookDurationMaxMs,
+            advancedLookDurationRampSlope: widget.advancedLookDurationRampSlope,
             userId: widget.userId,
             localOnly: widget.localOnly,
             scores: widget.scores,

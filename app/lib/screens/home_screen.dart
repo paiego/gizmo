@@ -137,6 +137,10 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             advancedDecoysMin: ticket.account.advancedDecoysMin,
             advancedDecoysMax: ticket.account.advancedDecoysMax,
             advancedDecoysRampSlope: ticket.account.advancedDecoysRampSlope,
+            advancedLookDurationMinMs: ticket.account.advancedLookDurationMinMs,
+            advancedLookDurationMaxMs: ticket.account.advancedLookDurationMaxMs,
+            advancedLookDurationRampSlope:
+                ticket.account.advancedLookDurationRampSlope,
             materializeAnimationPool: LayerAnimationScope.maybePool(context),
             userId: ticket.userId,
             localOnly: ticket.localOnly,

@@ -406,6 +406,120 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       )
                   : null,
             ),
+            const SizedBox(height: 16),
+            Text('Original look time', style: TextStyle(color: look.ink)),
+            const SizedBox(height: 4),
+            Text(
+              'How long the original stays on screen before choices appear. '
+              'Ramps from min to max by level when proximity is on.',
+              style: TextStyle(color: look.muted),
+            ),
+            const SizedBox(height: 8),
+            Text('Min look duration (ms)', style: TextStyle(color: look.muted)),
+            Text(
+              '${_account.advancedLookDurationMinMs}',
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-look-duration-min-ms'),
+              value: _account.advancedLookDurationMinMs
+                  .toDouble()
+                  .clamp(
+                    advancedLookDurationSliderMinMs.toDouble(),
+                    advancedLookDurationSliderMaxMs.toDouble(),
+                  ),
+              min: advancedLookDurationSliderMinMs.toDouble(),
+              max: advancedLookDurationSliderMaxMs.toDouble(),
+              divisions: (advancedLookDurationSliderMaxMs -
+                      advancedLookDurationSliderMinMs) ~/
+                  250,
+              activeColor: look.ink,
+              label: '${_account.advancedLookDurationMinMs}',
+              onChanged: _account.levelBasedProximity
+                  ? (value) {
+                      final next = (value / 250).round() * 250;
+                      final clamped = next.clamp(
+                        advancedLookDurationSliderMinMs,
+                        advancedLookDurationSliderMaxMs,
+                      );
+                      _apply(
+                        _account.copyWith(
+                          advancedLookDurationMinMs: clamped,
+                          advancedLookDurationMaxMs:
+                              clamped > _account.advancedLookDurationMaxMs
+                                  ? clamped
+                                  : _account.advancedLookDurationMaxMs,
+                        ),
+                      );
+                    }
+                  : null,
+            ),
+            Text('Max look duration (ms)', style: TextStyle(color: look.muted)),
+            Text(
+              '${_account.advancedLookDurationMaxMs}',
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-look-duration-max-ms'),
+              value: _account.advancedLookDurationMaxMs
+                  .toDouble()
+                  .clamp(
+                    advancedLookDurationSliderMinMs.toDouble(),
+                    advancedLookDurationSliderMaxMs.toDouble(),
+                  ),
+              min: advancedLookDurationSliderMinMs.toDouble(),
+              max: advancedLookDurationSliderMaxMs.toDouble(),
+              divisions: (advancedLookDurationSliderMaxMs -
+                      advancedLookDurationSliderMinMs) ~/
+                  250,
+              activeColor: look.ink,
+              label: '${_account.advancedLookDurationMaxMs}',
+              onChanged: _account.levelBasedProximity
+                  ? (value) {
+                      final next = (value / 250).round() * 250;
+                      final clamped = next.clamp(
+                        advancedLookDurationSliderMinMs,
+                        advancedLookDurationSliderMaxMs,
+                      );
+                      _apply(
+                        _account.copyWith(
+                          advancedLookDurationMaxMs: clamped,
+                          advancedLookDurationMinMs:
+                              clamped < _account.advancedLookDurationMinMs
+                                  ? clamped
+                                  : _account.advancedLookDurationMinMs,
+                        ),
+                      );
+                    }
+                  : null,
+            ),
+            Text('Look time slope', style: TextStyle(color: look.muted)),
+            Text(
+              _rampSlopeLabel(_account.advancedLookDurationRampSlope),
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-look-duration-ramp-slope'),
+              value: _account.advancedLookDurationRampSlope
+                  .clamp(0.0, 1.0)
+                  .toDouble(),
+              min: 0,
+              max: 1,
+              activeColor: look.ink,
+              onChanged: _account.levelBasedProximity
+                  ? (value) => _apply(
+                        _account.copyWith(
+                          advancedLookDurationRampSlope: value,
+                        ),
+                      )
+                  : null,
+            ),
             if (_layerAnimations != null) ...[
               const SizedBox(height: 8),
               Text('Layer animations', style: TextStyle(color: look.ink)),

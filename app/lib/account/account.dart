@@ -20,6 +20,9 @@ class GizmoAccount {
     this.advancedDecoysMin = advancedDecoysMinDefault,
     this.advancedDecoysMax = advancedDecoysMaxDefault,
     this.advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
+    this.advancedLookDurationMinMs = advancedLookDurationMinMsDefault,
+    this.advancedLookDurationMaxMs = advancedLookDurationMaxMsDefault,
+    this.advancedLookDurationRampSlope = advancedLookDurationRampSlopeDefault,
   });
 
   static const defaultPictureId = 'disc';
@@ -60,6 +63,15 @@ class GizmoAccount {
   /// Ramp steepness 0..1 for decoy count (same curve as similarity ramp).
   final double advancedDecoysRampSlope;
 
+  /// Min original look duration (ms) at low levels when [levelBasedProximity] on.
+  final int advancedLookDurationMinMs;
+
+  /// Max look duration (ms) at high levels when [levelBasedProximity] on.
+  final int advancedLookDurationMaxMs;
+
+  /// Ramp steepness for look duration (same curve as decoy count).
+  final double advancedLookDurationRampSlope;
+
   bool get signedIn => firebaseId != null && firebaseId!.isNotEmpty;
 
   bool get playingAdmin => admin && adminMode;
@@ -81,6 +93,9 @@ class GizmoAccount {
     int? advancedDecoysMin,
     int? advancedDecoysMax,
     double? advancedDecoysRampSlope,
+    int? advancedLookDurationMinMs,
+    int? advancedLookDurationMaxMs,
+    double? advancedLookDurationRampSlope,
   }) {
     return GizmoAccount(
       firebaseId: clearFirebaseId ? null : (firebaseId ?? this.firebaseId),
@@ -99,6 +114,12 @@ class GizmoAccount {
       advancedDecoysMax: advancedDecoysMax ?? this.advancedDecoysMax,
       advancedDecoysRampSlope:
           advancedDecoysRampSlope ?? this.advancedDecoysRampSlope,
+      advancedLookDurationMinMs:
+          advancedLookDurationMinMs ?? this.advancedLookDurationMinMs,
+      advancedLookDurationMaxMs:
+          advancedLookDurationMaxMs ?? this.advancedLookDurationMaxMs,
+      advancedLookDurationRampSlope: advancedLookDurationRampSlope ??
+          this.advancedLookDurationRampSlope,
     );
   }
 }

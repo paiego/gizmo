@@ -28,6 +28,9 @@ class GameSession {
     this.advancedDecoysMin = advancedDecoysMinDefault,
     this.advancedDecoysMax = advancedDecoysMaxDefault,
     this.advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
+    this.advancedLookDurationMinMs = advancedLookDurationMinMsDefault,
+    this.advancedLookDurationMaxMs = advancedLookDurationMaxMsDefault,
+    this.advancedLookDurationRampSlope = advancedLookDurationRampSlopeDefault,
     List<IconLayerAnimationType>? materializeAnimationPool,
   })  : _random = random ?? Random(),
         materializeAnimationPool =
@@ -48,6 +51,9 @@ class GameSession {
   final int advancedDecoysMin;
   final int advancedDecoysMax;
   final double advancedDecoysRampSlope;
+  final int advancedLookDurationMinMs;
+  final int advancedLookDurationMaxMs;
+  final double advancedLookDurationRampSlope;
 
   /// Layer animation types [buildRound] may assign when materializing icons.
   final List<IconLayerAnimationType> materializeAnimationPool;

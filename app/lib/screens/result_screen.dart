@@ -25,6 +25,9 @@ class ResultScreen extends StatefulWidget {
     this.advancedDecoysMin = advancedDecoysMinDefault,
     this.advancedDecoysMax = advancedDecoysMaxDefault,
     this.advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
+    this.advancedLookDurationMinMs = advancedLookDurationMinMsDefault,
+    this.advancedLookDurationMaxMs = advancedLookDurationMaxMsDefault,
+    this.advancedLookDurationRampSlope = advancedLookDurationRampSlopeDefault,
   });
 
   final String playerName;
@@ -41,6 +44,9 @@ class ResultScreen extends StatefulWidget {
   final int advancedDecoysMin;
   final int advancedDecoysMax;
   final double advancedDecoysRampSlope;
+  final int advancedLookDurationMinMs;
+  final int advancedLookDurationMaxMs;
+  final double advancedLookDurationRampSlope;
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -202,6 +208,12 @@ class _ResultScreenState extends State<ResultScreen> {
                                 advancedDecoysMax: widget.advancedDecoysMax,
                                 advancedDecoysRampSlope:
                                     widget.advancedDecoysRampSlope,
+                                advancedLookDurationMinMs:
+                                    widget.advancedLookDurationMinMs,
+                                advancedLookDurationMaxMs:
+                                    widget.advancedLookDurationMaxMs,
+                                advancedLookDurationRampSlope:
+                                    widget.advancedLookDurationRampSlope,
                                 userId: widget.userId,
                                 localOnly: widget.localOnly,
                                 scores: widget.scores,
