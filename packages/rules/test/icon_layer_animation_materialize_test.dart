@@ -100,6 +100,50 @@ void main() {
       expect(shimmerCount, lessThan(80));
     });
 
+    test('applySingleRandomLayerAnimation only picks from animationPool', () {
+      const layers = [
+        IconShape(
+          kind: IconShapeKind.circle,
+          radius: 10,
+          rotation: 0,
+          color: ColorId.red,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.square,
+          radius: 8,
+          rotation: 0,
+          color: ColorId.blue,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.triangle,
+          radius: 6,
+          rotation: 0,
+          color: ColorId.teal,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+      ];
+      const pool = [IconLayerAnimationType.wobble];
+      for (var seed = 0; seed < 40; seed++) {
+        final animated = applySingleRandomLayerAnimation(
+          layers,
+          Random(seed),
+          animationPool: pool,
+        );
+        final descriptor = animated
+            .map((layer) => layer.animation)
+            .firstWhere((a) => a.isAnimated);
+        expect(descriptor.type, IconLayerAnimationType.wobble);
+      }
+    });
+
     test('applySingleRandomLayerAnimation respects rng', () {
       const layers = [
         IconShape(

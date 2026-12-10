@@ -5,6 +5,8 @@ import '../account/account.dart';
 import '../account/account_repository.dart';
 import '../account/firebase_auth.dart';
 import '../account/profile_pictures.dart';
+import '../layer_animation_scope.dart';
+import '../layer_animation_store.dart';
 import '../theme.dart';
 import '../widgets/gizmo_button.dart';
 import 'icon_gallery_screen.dart';
@@ -16,11 +18,13 @@ class ProfileScreen extends StatefulWidget {
     required this.account,
     required this.repository,
     required this.onAccount,
+    this.layerAnimationScope,
   });
 
   final GizmoAccount account;
   final AccountRepository repository;
   final ValueChanged<GizmoAccount> onAccount;
+  final LayerAnimationScope? layerAnimationScope;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -38,12 +42,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _nameError;
   String? _signInError;
   var _busy = false;
+  Map<IconLayerAnimationType, bool> _animationEnabled = {
+    for (final type in animatedIconLayerAnimationTypes) type: true,
+  };
+
+  LayerAnimationStore? get _layerAnimations =>
+      widget.layerAnimationScope?.layerAnimations;
 
   @override
   void initState() {
     super.initState();
     _account = widget.account;
     _username = TextEditingController(text: _account.username ?? '');
+    _loadAnimationPrefs();
+  }
+
+  Future<void> _loadAnimationPrefs() async {
+    final store = _layerAnimations;
+    if (store == null) return;
+    final enabled = await store.readEnabledByType();
+    if (!mounted) return;
+    setState(() => _animationEnabled = enabled);
+  }
+
+  Future<void> _setAnimationEnabled(
+    IconLayerAnimationType type,
+    bool enabled,
+  ) async {
+    final store = _layerAnimations;
+    if (store == null) return;
+    await store.setEnabled(type, enabled);
+    final pool = await store.materializePool();
+    widget.layerAnimationScope?.onMaterializePool(pool);
+    if (!mounted) return;
+    setState(() {
+      _animationEnabled = {..._animationEnabled, type: enabled};
+    });
   }
 
   @override
@@ -236,6 +270,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _apply(_account.copyWith(decoySimilarityRampSlope: value))
                   : null,
             ),
+            if (_layerAnimations != null) ...[
+              const SizedBox(height: 8),
+              Text('Layer animations', style: TextStyle(color: look.ink)),
+              const SizedBox(height: 4),
+              Text(
+                'Off types are not assigned to new icons during play.',
+                style: TextStyle(color: look.muted),
+              ),
+              const SizedBox(height: 4),
+              for (final type in animatedIconLayerAnimationTypes)
+                SwitchListTile(
+                  key: ValueKey('layer-animation-${type.name}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(iconLayerAnimationTypeLabel(type)),
+                  value: _animationEnabled[type] ?? true,
+                  activeThumbColor: look.ink,
+                  onChanged: (value) => _setAnimationEnabled(type, value),
+                ),
+            ],
             SwitchListTile(
               key: const ValueKey('level-based-proximity'),
               contentPadding: EdgeInsets.zero,

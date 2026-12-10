@@ -72,6 +72,7 @@ class PlayScreen extends StatefulWidget {
     this.decoySimilarityMax = 1,
     this.decoySimilarityRampSlope = 0.5,
     this.levelBasedProximity = false,
+    this.materializeAnimationPool,
   });
 
   final String playerName;
@@ -82,6 +83,7 @@ class PlayScreen extends StatefulWidget {
   final double decoySimilarityMax;
   final double decoySimilarityRampSlope;
   final bool levelBasedProximity;
+  final List<IconLayerAnimationType>? materializeAnimationPool;
 
   /// Firebase user id this run is allowed to score. Null on the online path
   /// until the result screen submits to the server.
@@ -124,6 +126,7 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
           decoySimilarityMax: widget.decoySimilarityMax,
           decoySimilarityRampSlope: widget.decoySimilarityRampSlope,
           levelBasedProximity: widget.levelBasedProximity,
+          materializeAnimationPool: widget.materializeAnimationPool,
         );
     _look = AnimationController(vsync: this, duration: _lookTime)
       ..addStatusListener(_onLook);

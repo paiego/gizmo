@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:gizmo_rules/gizmo_rules.dart' hide iconCenter;
 
+import '../layer_animation_scope.dart';
 import '../palette_scope.dart';
 import 'icon_shapes.dart';
 
@@ -89,6 +90,7 @@ class _IconViewState extends State<IconView>
           colors,
           appearance: widget.appearance,
           elapsed: _elapsed,
+          animationPool: LayerAnimationScope.maybePool(context),
         ),
         size: Size.square(widget.size),
       ),
@@ -102,6 +104,7 @@ class IconPainter extends CustomPainter {
     this.palette, {
     this.appearance,
     this.elapsed = Duration.zero,
+    this.animationPool,
   });
 
   final Assembly assembly;
@@ -110,6 +113,7 @@ class IconPainter extends CustomPainter {
 
   /// Time since this icon started playing its animated layer.
   final Duration elapsed;
+  final List<IconLayerAnimationType>? animationPool;
 
   @visibleForTesting
   static int paintCount = 0;
@@ -129,7 +133,9 @@ class IconPainter extends CustomPainter {
     paintCount += 1;
     final side = size.shortestSide;
     final reach = (side / 2 - 1) * inkReachFactor;
-    final snapshot = appearance ?? materializeIcon(assembly);
+    final pool = animationPool;
+    final snapshot =
+        appearance ?? materializeIcon(assembly, animationPool: pool);
     final ink = snapshotInkRadius(snapshot);
     final scale = reach <= 0 ? side / 100 : reach / ink;
     canvas.save();

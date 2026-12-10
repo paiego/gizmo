@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:gizmo_rules/gizmo_rules.dart';
 
+import '../layer_animation_scope.dart';
 import '../theme.dart';
 import '../widgets/icon_shapes.dart';
 import '../widgets/icon_view.dart';
@@ -18,11 +19,6 @@ const double galleryPadding = 16;
 
 /// One thousand legal icons that do not paint as the same picture.
 final List<Assembly> galleryAssemblies = _pickGallery();
-
-/// Frozen gallery appearances (biased shimmer rate; does not affect play).
-final List<IconSnapshot> galleryAppearances = [
-  for (final assembly in galleryAssemblies) materializeIconForGallery(assembly),
-];
 
 /// Row height that fits [galleryVisibleRows] in [viewportHeight].
 double galleryRowExtent(double viewportHeight) {
@@ -64,6 +60,11 @@ class IconGalleryScreen extends StatelessWidget {
             ),
             itemCount: galleryAssemblies.length,
             itemBuilder: (context, index) {
+              final pool = LayerAnimationScope.maybePool(context);
+              final appearance = materializeIconForGallery(
+                galleryAssemblies[index],
+                animationPool: pool,
+              );
               return DecoratedBox(
                 decoration: BoxDecoration(
                   color: look.paper,
@@ -74,7 +75,7 @@ class IconGalleryScreen extends StatelessWidget {
                   child: IconView(
                     key: ValueKey('gallery-icon-$index'),
                     assembly: galleryAssemblies[index],
-                    appearance: galleryAppearances[index],
+                    appearance: appearance,
                     size: iconSize,
                     palette: look.icons,
                   ),

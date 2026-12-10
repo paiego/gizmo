@@ -1,11 +1,14 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gizmo_rules/gizmo_rules.dart';
 
 import 'account/account.dart';
 import 'firebase_options.dart';
 import 'account/account_repository.dart';
 import 'api/gizmo_client.dart';
+import 'layer_animation_scope.dart';
+import 'layer_animation_store.dart';
 import 'name_store.dart';
 import 'nav.dart';
 import 'palette_scope.dart';
@@ -28,12 +31,14 @@ class GizmoApp extends StatefulWidget {
     this.client,
     this.names,
     this.palettes,
+    this.layerAnimations,
     this.accounts,
   });
 
   final GizmoClient? client;
   final NameStore? names;
   final PaletteStore? palettes;
+  final LayerAnimationStore? layerAnimations;
   final AccountRepository? accounts;
 
   @override
@@ -44,7 +49,11 @@ class _GizmoAppState extends State<GizmoApp> {
   late final GizmoClient _client = widget.client ?? GizmoClient();
   late final AccountRepository _accounts = widget.accounts ??
       AccountRepository(names: widget.names, palettes: widget.palettes);
+  late final LayerAnimationStore _layerAnimations =
+      widget.layerAnimations ?? LayerAnimationStore();
   GizmoAccount _account = const GizmoAccount();
+  List<IconLayerAnimationType> _materializePool =
+      animatedIconLayerAnimationTypes;
   var _ready = false;
 
   @override
@@ -55,11 +64,17 @@ class _GizmoAppState extends State<GizmoApp> {
 
   Future<void> _load() async {
     final account = await _accounts.read();
+    final pool = await _layerAnimations.materializePool();
     if (!mounted) return;
     setState(() {
       _account = account;
+      _materializePool = pool;
       _ready = true;
     });
+  }
+
+  void _onMaterializePool(List<IconLayerAnimationType> pool) {
+    setState(() => _materializePool = pool);
   }
 
   Future<void> _saveName(String name) async {
@@ -75,23 +90,28 @@ class _GizmoAppState extends State<GizmoApp> {
     final name = _account.username;
     return PaletteScope(
       palette: look.icons,
-      child: GizmoScope(
-        client: _client,
-        child: MaterialApp(
-          title: 'Gizmo',
-          debugShowCheckedModeBanner: false,
-          theme: buildGizmoTheme(look),
-          navigatorObservers: [gizmoRouteObserver],
-          home: !_ready
-              ? Scaffold(backgroundColor: look.board)
-              : name == null
-                  ? NameScreen(onSubmit: _saveName)
-                  : HomeScreen(
-                      account: _account,
-                      client: _client,
-                      repository: _accounts,
-                      onAccount: (value) => setState(() => _account = value),
-                    ),
+      child: LayerAnimationScope(
+        materializePool: _materializePool,
+        layerAnimations: _layerAnimations,
+        onMaterializePool: _onMaterializePool,
+        child: GizmoScope(
+          client: _client,
+          child: MaterialApp(
+            title: 'Gizmo',
+            debugShowCheckedModeBanner: false,
+            theme: buildGizmoTheme(look),
+            navigatorObservers: [gizmoRouteObserver],
+            home: !_ready
+                ? Scaffold(backgroundColor: look.board)
+                : name == null
+                    ? NameScreen(onSubmit: _saveName)
+                    : HomeScreen(
+                        account: _account,
+                        client: _client,
+                        repository: _accounts,
+                        onAccount: (value) => setState(() => _account = value),
+                      ),
+          ),
         ),
       ),
     );

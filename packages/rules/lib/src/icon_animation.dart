@@ -291,3 +291,52 @@ List<IconLayerAnimationType> get animatedIconLayerAnimationTypes => [
       for (final type in IconLayerAnimationType.values)
         if (type != IconLayerAnimationType.none) type,
     ];
+
+/// Human-readable label for admin/settings UI.
+String iconLayerAnimationTypeLabel(IconLayerAnimationType type) {
+  switch (type) {
+    case IconLayerAnimationType.none:
+      return 'None';
+    case IconLayerAnimationType.pulse:
+      return 'Pulse';
+    case IconLayerAnimationType.rotate:
+      return 'Rotate';
+    case IconLayerAnimationType.fadeIn:
+      return 'Fade in';
+    case IconLayerAnimationType.fadeOut:
+      return 'Fade out';
+    case IconLayerAnimationType.scaleUp:
+      return 'Scale up';
+    case IconLayerAnimationType.scaleDown:
+      return 'Scale down';
+    case IconLayerAnimationType.slide:
+      return 'Slide';
+    case IconLayerAnimationType.wobble:
+      return 'Wobble';
+    case IconLayerAnimationType.flip:
+      return 'Flip';
+    case IconLayerAnimationType.colorCycle:
+      return 'Color cycle';
+    case IconLayerAnimationType.blurIn:
+      return 'Blur in';
+    case IconLayerAnimationType.drawOnStroke:
+      return 'Draw on stroke';
+    case IconLayerAnimationType.shimmer:
+      return 'Shimmer';
+  }
+}
+
+/// Resolves which types [applySingleRandomLayerAnimation] may pick.
+///
+/// When [enabledTypes] is null, every non-`none` type is allowed. An empty
+/// enabled set falls back to the full catalog so materialization never stalls.
+List<IconLayerAnimationType> resolveMaterializeAnimationPool([
+  Iterable<IconLayerAnimationType>? enabledTypes,
+]) {
+  if (enabledTypes == null) return animatedIconLayerAnimationTypes;
+  final pool = [
+    for (final type in enabledTypes)
+      if (type != IconLayerAnimationType.none) type,
+  ];
+  return pool.isEmpty ? animatedIconLayerAnimationTypes : pool;
+}

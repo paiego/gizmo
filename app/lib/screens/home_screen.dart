@@ -6,6 +6,7 @@ import '../account/firebase_auth.dart';
 import '../account/local_score.dart';
 import '../account/profile_pictures.dart';
 import '../api/gizmo_client.dart';
+import '../layer_animation_scope.dart';
 import '../nav.dart';
 import '../theme.dart';
 import '../widgets/gizmo_button.dart';
@@ -133,6 +134,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
             decoySimilarityMax: ticket.account.decoySimilarityMax,
             decoySimilarityRampSlope: ticket.account.decoySimilarityRampSlope,
             levelBasedProximity: ticket.account.levelBasedProximity,
+            materializeAnimationPool: LayerAnimationScope.maybePool(context),
             userId: ticket.userId,
             localOnly: ticket.localOnly,
             scores: widget.scores,
@@ -161,6 +163,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           account: widget.account,
           repository: widget.repository,
           onAccount: widget.onAccount,
+          layerAnimationScope: LayerAnimationScope.maybeOf(context),
         ),
       ),
     );

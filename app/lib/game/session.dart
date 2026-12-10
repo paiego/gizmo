@@ -25,7 +25,10 @@ class GameSession {
     this.decoySimilarityMax = 1,
     this.decoySimilarityRampSlope = 0.5,
     this.levelBasedProximity = false,
-  }) : _random = random ?? Random();
+    List<IconLayerAnimationType>? materializeAnimationPool,
+  })  : _random = random ?? Random(),
+        materializeAnimationPool =
+            materializeAnimationPool ?? animatedIconLayerAnimationTypes;
 
   final Random _random;
 
@@ -39,6 +42,9 @@ class GameSession {
 
   /// When false, [decoySimilarity] alone sets how close decoys are.
   final bool levelBasedProximity;
+
+  /// Layer animation types [buildRound] may assign when materializing icons.
+  final List<IconLayerAnimationType> materializeAnimationPool;
   final List<PlayedRound> rounds = [];
   int score = 0;
 
@@ -57,6 +63,7 @@ class GameSession {
         decoySimilarityMax: decoySimilarityMax,
         decoySimilarityRampSlope: decoySimilarityRampSlope,
         levelBasedProximity: levelBasedProximity,
+        animationPool: materializeAnimationPool,
       );
       if (_decoysDiffer(round)) return round;
     }

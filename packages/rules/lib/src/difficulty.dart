@@ -260,6 +260,7 @@ BuiltRound buildRound({
   double decoySimilarityMax = 1,
   double decoySimilarityRampSlope = 0.5,
   bool levelBasedProximity = false,
+  Iterable<IconLayerAnimationType>? animationPool,
 }) {
   final rng = random ?? Random();
   const maxAttempts = 24;
@@ -272,6 +273,7 @@ BuiltRound buildRound({
       decoySimilarityMax: decoySimilarityMax,
       decoySimilarityRampSlope: decoySimilarityRampSlope,
       levelBasedProximity: levelBasedProximity,
+      animationPool: animationPool,
     );
   } on StateError catch (error) {
     if (attempt == maxAttempts - 1) rethrow;
@@ -294,6 +296,7 @@ BuiltRound _buildRoundOnce({
   required double decoySimilarityMax,
   required double decoySimilarityRampSlope,
   required bool levelBasedProximity,
+  Iterable<IconLayerAnimationType>? animationPool,
 }) {
   final original = _randomOriginal(rng);
   final effectiveSimilarity = activeDecoySimilarityForLevel(
@@ -303,7 +306,7 @@ BuiltRound _buildRoundOnce({
     rampSlope: decoySimilarityRampSlope,
     levelBasedProximity: levelBasedProximity,
   );
-  final baseline = materializeIcon(original);
+  final baseline = materializeIcon(original, animationPool: animationPool);
   final changes = decoyVariationCountForSimilarity(effectiveSimilarity);
   final colorCap = maxMutationColorDistanceForSimilarity(effectiveSimilarity);
 
@@ -329,7 +332,7 @@ BuiltRound _buildRoundOnce({
       for (final assembly in assemblies)
         RoundChoice(
           assembly: assembly,
-          appearance: materializeIcon(assembly),
+          appearance: materializeIcon(assembly, animationPool: animationPool),
         ),
     ];
   }
