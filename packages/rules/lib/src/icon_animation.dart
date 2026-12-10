@@ -32,8 +32,11 @@ enum IconLayerAnimationEasing {
 ///
 /// [ShimmerAnimationParams.random] draw order is fixed; codec and tests depend
 /// on it.
-/// Quantized shimmer fragment pixel block size (2×2 or 3×3).
+/// Quantized shimmer fragment pixel block size (1×1, 2×2, or 3×3).
 const int shimmerPixelBlockSizeDefault = 3;
+
+/// Allowed shimmer pixel block sizes at materialize and on the wire (v5+).
+const List<int> shimmerPixelBlockSizeOptions = [1, 2, 3];
 
 class ShimmerAnimationParams {
   const ShimmerAnimationParams({
@@ -83,13 +86,18 @@ class ShimmerAnimationParams {
   /// periodJitterDepth, brightnessSwingAmplitude, stepVsBlend, blendSharpness,
   /// stepCount, spatialGrainFrequency, coverageThreshold, directionalBiasAngle,
   /// directionalBiasWeight, saturationMixCap, whitenMixCap, instanceSeed,
-  /// pixelBlockSize (2 or 3).
-  factory ShimmerAnimationParams.random(math.Random random) {
+  /// pixelBlockSize drawn from [pixelBlockSizes] (default 1, 2, or 3).
+  factory ShimmerAnimationParams.random(
+    math.Random random, {
+    Iterable<int>? pixelBlockSizes,
+  }) {
     final stopCount = random.nextInt(1 << 31);
     final stopColors = List<int>.generate(
       shimmerStopSlotCount,
       (_) => random.nextInt(1 << 32),
     );
+    final blockPool = resolveShimmerPixelBlockSizePool(pixelBlockSizes);
+    final pixelBlockSize = blockPool[random.nextInt(blockPool.length)];
     return ShimmerAnimationParams(
       stopCount: stopCount,
       stopColors: stopColors,
@@ -106,7 +114,7 @@ class ShimmerAnimationParams {
       saturationMixCap: random.nextDouble(),
       whitenMixCap: random.nextDouble(),
       instanceSeed: random.nextInt(1 << 31),
-      pixelBlockSize: random.nextBool() ? 2 : 3,
+      pixelBlockSize: pixelBlockSize,
     );
   }
 
@@ -205,7 +213,72 @@ class ShimmerAnimationParams {
       ]);
 }
 
-int normalizeShimmerPixelBlockSize(int value) => value == 2 ? 2 : 3;
+/// Wire codec and shader uniform: 1×1, 2×2, or 3×3.
+int normalizeShimmerPixelBlockSize(int value) {
+  if (value == 1) return 1;
+  if (value == 2) return 2;
+  return 3;
+}
+
+/// Alias used by the Flutter shader path.
+int normalizeShimmerPixelBlockSizeForRender(int value) =>
+    normalizeShimmerPixelBlockSize(value);
+
+/// Enabled sizes for per-icon shimmer block randomization.
+List<int> resolveShimmerPixelBlockSizePool([Iterable<int>? enabledSizes]) {
+  if (enabledSizes == null) return List<int>.from(shimmerPixelBlockSizeOptions);
+  final pool = <int>{
+    for (final size in enabledSizes) normalizeShimmerPixelBlockSize(size),
+  }.toList()
+    ..sort();
+  return pool.isEmpty
+      ? List<int>.from(shimmerPixelBlockSizeOptions)
+      : pool;
+}
+
+/// Inclusive bounds for profile shimmer duration override (ms).
+const int shimmerDurationOverrideMsDefaultDisplay = 1200;
+
+/// Picks materialized layer duration; [shimmerDurationMsOverride] fixes shimmer only.
+int materializeLayerDurationMs(
+  IconLayerAnimationType type,
+  math.Random random, {
+  int? shimmerDurationMsOverride,
+}) {
+  final span =
+      iconLayerAnimationDurationMsMax - iconLayerAnimationDurationMsMin + 1;
+  if (type == IconLayerAnimationType.shimmer &&
+      shimmerDurationMsOverride != null) {
+    return shimmerDurationMsOverride.clamp(
+      iconLayerAnimationDurationMsMin,
+      iconLayerAnimationDurationMsMax,
+    );
+  }
+  return iconLayerAnimationDurationMsMin + random.nextInt(span);
+}
+
+/// Applies live shimmer duration override without changing other descriptor fields.
+IconLayerAnimationDescriptor layerAnimationForPaint(
+  IconLayerAnimationDescriptor animation, {
+  int? shimmerDurationMsOverride,
+}) {
+  if (shimmerDurationMsOverride == null ||
+      animation.type != IconLayerAnimationType.shimmer) {
+    return animation;
+  }
+  final ms = shimmerDurationMsOverride.clamp(
+    iconLayerAnimationDurationMsMin,
+    iconLayerAnimationDurationMsMax,
+  );
+  if (animation.durationMs == ms) return animation;
+  return IconLayerAnimationDescriptor(
+    type: animation.type,
+    durationMs: ms,
+    easing: animation.easing,
+    shimmer: animation.shimmer,
+    slideOffsetAngleRadians: animation.slideOffsetAngleRadians,
+  );
+}
 
 bool _listEq(List<int> a, List<int> b) {
   if (a.length != b.length) return false;

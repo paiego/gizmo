@@ -34,12 +34,25 @@ void main() {
       expect(decoded.pixelBlockSize, shimmerPixelBlockSizeDefault);
     });
 
-    test('random picks 2 and 3 pixel blocks', () {
+    test('random picks 1, 2, and 3 pixel blocks', () {
       final blocks = <int>{};
-      for (var seed = 0; seed < 200; seed++) {
+      for (var seed = 0; seed < 400; seed++) {
         blocks.add(ShimmerAnimationParams.random(Random(seed)).pixelBlockSize);
       }
-      expect(blocks, containsAll(const [2, 3]));
+      expect(blocks, containsAll(const [1, 2, 3]));
+    });
+
+    test('random respects pixel block size pool', () {
+      final blocks = <int>{};
+      for (var seed = 0; seed < 80; seed++) {
+        blocks.add(
+          ShimmerAnimationParams.random(
+            Random(seed),
+            pixelBlockSizes: const [2],
+          ).pixelBlockSize,
+        );
+      }
+      expect(blocks, {2});
     });
   });
 }

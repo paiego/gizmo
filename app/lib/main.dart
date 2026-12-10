@@ -54,6 +54,9 @@ class _GizmoAppState extends State<GizmoApp> {
   GizmoAccount _account = const GizmoAccount();
   List<IconLayerAnimationType> _materializePool =
       animatedIconLayerAnimationTypes;
+  int? _shimmerDurationMsOverride;
+  List<int> _shimmerPixelBlockSizePool =
+      List<int>.from(shimmerPixelBlockSizeOptions);
   var _ready = false;
 
   @override
@@ -65,16 +68,28 @@ class _GizmoAppState extends State<GizmoApp> {
   Future<void> _load() async {
     final account = await _accounts.read();
     final pool = await _layerAnimations.materializePool();
+    final shimmerDuration = await _layerAnimations.readShimmerDurationMsOverride();
+    final shimmerBlockPool = await _layerAnimations.shimmerPixelBlockSizePool();
     if (!mounted) return;
     setState(() {
       _account = account;
       _materializePool = pool;
+      _shimmerDurationMsOverride = shimmerDuration;
+      _shimmerPixelBlockSizePool = shimmerBlockPool;
       _ready = true;
     });
   }
 
   void _onMaterializePool(List<IconLayerAnimationType> pool) {
     setState(() => _materializePool = pool);
+  }
+
+  void _onShimmerDurationMs(int ms) {
+    setState(() => _shimmerDurationMsOverride = ms);
+  }
+
+  void _onShimmerPixelBlockSizePool(List<int> pool) {
+    setState(() => _shimmerPixelBlockSizePool = pool);
   }
 
   Future<void> _saveName(String name) async {
@@ -94,6 +109,10 @@ class _GizmoAppState extends State<GizmoApp> {
         materializePool: _materializePool,
         layerAnimations: _layerAnimations,
         onMaterializePool: _onMaterializePool,
+        shimmerDurationMsOverride: _shimmerDurationMsOverride,
+        shimmerPixelBlockSizePool: _shimmerPixelBlockSizePool,
+        onShimmerDurationMs: _onShimmerDurationMs,
+        onShimmerPixelBlockSizePool: _onShimmerPixelBlockSizePool,
         child: GizmoScope(
           client: _client,
           child: MaterialApp(

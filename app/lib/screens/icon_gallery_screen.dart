@@ -64,6 +64,10 @@ class IconGalleryScreen extends StatelessWidget {
               final appearance = materializeIconForGallery(
                 galleryAssemblies[index],
                 animationPool: pool,
+                shimmerDurationMsOverride:
+                    LayerAnimationScope.maybeShimmerDurationMsOverride(context),
+                shimmerPixelBlockSizePool:
+                    LayerAnimationScope.maybeShimmerPixelBlockSizePool(context),
               );
               return DecoratedBox(
                 decoration: BoxDecoration(

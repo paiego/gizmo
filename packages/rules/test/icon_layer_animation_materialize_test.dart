@@ -193,6 +193,48 @@ void main() {
       }
     });
 
+    test('shimmer duration override fixes materialized durationMs', () {
+      const layers = [
+        IconShape(
+          kind: IconShapeKind.circle,
+          radius: 10,
+          rotation: 0,
+          color: ColorId.red,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.square,
+          radius: 8,
+          rotation: 0,
+          color: ColorId.blue,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.triangle,
+          radius: 6,
+          rotation: 0,
+          color: ColorId.teal,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+      ];
+      final animated = applyLayerAnimationWithType(
+        layers,
+        Random(1),
+        IconLayerAnimationType.shimmer,
+        shimmerDurationMsOverride: 1500,
+      );
+      final descriptor = animated
+          .map((layer) => layer.animation)
+          .firstWhere((a) => a.isAnimated);
+      expect(descriptor.durationMs, 1500);
+    });
+
     test('applySingleRandomLayerAnimation respects rng', () {
       const layers = [
         IconShape(

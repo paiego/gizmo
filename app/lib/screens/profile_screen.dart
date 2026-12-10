@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:gizmo_rules/gizmo_rules.dart';
 
@@ -45,6 +47,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Map<IconLayerAnimationType, bool> _animationEnabled = {
     for (final type in animatedIconLayerAnimationTypes) type: true,
   };
+  Map<int, bool> _shimmerBlockSizeEnabled = {
+    for (final size in shimmerPixelBlockSizeOptions) size: true,
+  };
 
   LayerAnimationStore? get _layerAnimations =>
       widget.layerAnimationScope?.layerAnimations;
@@ -61,8 +66,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final store = _layerAnimations;
     if (store == null) return;
     final enabled = await store.readEnabledByType();
+    final blockSizes = await store.readShimmerBlockSizeEnabled();
     if (!mounted) return;
-    setState(() => _animationEnabled = enabled);
+    setState(() {
+      _animationEnabled = enabled;
+      _shimmerBlockSizeEnabled = blockSizes;
+    });
   }
 
   Future<void> _setAnimationEnabled(
@@ -77,6 +86,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
     setState(() {
       _animationEnabled = {..._animationEnabled, type: enabled};
+    });
+  }
+
+  int get _shimmerDurationSliderMs =>
+      widget.layerAnimationScope?.shimmerDurationMsOverride ??
+      shimmerDurationOverrideMsDefaultDisplay;
+
+  void _onShimmerDurationChanged(double value) {
+    final scope = widget.layerAnimationScope;
+    final store = _layerAnimations;
+    if (scope == null || store == null) return;
+    final ms = value.round().clamp(
+          iconLayerAnimationDurationMsMin,
+          iconLayerAnimationDurationMsMax,
+        );
+    scope.onShimmerDurationMs(ms);
+    unawaited(store.setShimmerDurationMsOverride(ms));
+  }
+
+  Future<void> _setShimmerBlockSizeEnabled(int blockSize, bool enabled) async {
+    final store = _layerAnimations;
+    final scope = widget.layerAnimationScope;
+    if (store == null || scope == null) return;
+    await store.setShimmerBlockSizeEnabled(blockSize, enabled);
+    final pool = await store.shimmerPixelBlockSizePool();
+    scope.onShimmerPixelBlockSizePool(pool);
+    if (!mounted) return;
+    setState(() {
+      _shimmerBlockSizeEnabled = {..._shimmerBlockSizeEnabled, blockSize: enabled};
     });
   }
 
@@ -287,6 +325,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   value: _animationEnabled[type] ?? true,
                   activeThumbColor: look.ink,
                   onChanged: (value) => _setAnimationEnabled(type, value),
+                ),
+              const SizedBox(height: 8),
+              Text('Shimmer duration', style: TextStyle(color: look.ink)),
+              const SizedBox(height: 4),
+              Text(
+                '$_shimmerDurationSliderMs ms — live on play and icon gallery while you drag.',
+                style: TextStyle(color: look.muted),
+              ),
+              Slider(
+                key: const ValueKey('shimmer-duration-ms'),
+                value: _shimmerDurationSliderMs
+                    .toDouble()
+                    .clamp(
+                      iconLayerAnimationDurationMsMin.toDouble(),
+                      iconLayerAnimationDurationMsMax.toDouble(),
+                    ),
+                min: iconLayerAnimationDurationMsMin.toDouble(),
+                max: iconLayerAnimationDurationMsMax.toDouble(),
+                divisions: iconLayerAnimationDurationMsMax -
+                    iconLayerAnimationDurationMsMin,
+                activeColor: look.ink,
+                label: '$_shimmerDurationSliderMs ms',
+                onChanged: _onShimmerDurationChanged,
+              ),
+              const SizedBox(height: 4),
+              Text('Shimmer block random pool', style: TextStyle(color: look.ink)),
+              const SizedBox(height: 4),
+              Text(
+                'Each shimmering icon picks its own 1×1, 2×2, or 3×3 block at materialize.',
+                style: TextStyle(color: look.muted),
+              ),
+              for (final size in shimmerPixelBlockSizeOptions)
+                SwitchListTile(
+                  key: ValueKey('shimmer-block-$size'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Include ${size}×$size blocks'),
+                  value: _shimmerBlockSizeEnabled[size] ?? true,
+                  activeThumbColor: look.ink,
+                  onChanged: (value) =>
+                      _setShimmerBlockSizeEnabled(size, value),
                 ),
             ],
             SwitchListTile(

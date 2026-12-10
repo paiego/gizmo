@@ -91,6 +91,10 @@ class _IconViewState extends State<IconView>
           appearance: widget.appearance,
           elapsed: _elapsed,
           animationPool: LayerAnimationScope.maybePool(context),
+          shimmerDurationMsOverride:
+              LayerAnimationScope.maybeShimmerDurationMsOverride(context),
+          shimmerPixelBlockSizePool:
+              LayerAnimationScope.maybeShimmerPixelBlockSizePool(context),
         ),
         size: Size.square(widget.size),
       ),
@@ -105,6 +109,8 @@ class IconPainter extends CustomPainter {
     this.appearance,
     this.elapsed = Duration.zero,
     this.animationPool,
+    this.shimmerDurationMsOverride,
+    this.shimmerPixelBlockSizePool,
   });
 
   final Assembly assembly;
@@ -114,6 +120,8 @@ class IconPainter extends CustomPainter {
   /// Time since this icon started playing its animated layer.
   final Duration elapsed;
   final List<IconLayerAnimationType>? animationPool;
+  final int? shimmerDurationMsOverride;
+  final List<int>? shimmerPixelBlockSizePool;
 
   @visibleForTesting
   static int paintCount = 0;
@@ -134,8 +142,13 @@ class IconPainter extends CustomPainter {
     final side = size.shortestSide;
     final reach = (side / 2 - 1) * inkReachFactor;
     final pool = animationPool;
-    final snapshot =
-        appearance ?? materializeIcon(assembly, animationPool: pool);
+    final snapshot = appearance ??
+        materializeIcon(
+          assembly,
+          animationPool: pool,
+          shimmerDurationMsOverride: shimmerDurationMsOverride,
+          shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
+        );
     final ink = snapshotInkRadius(snapshot);
     final scale = reach <= 0 ? side / 100 : reach / ink;
     canvas.save();
@@ -160,7 +173,12 @@ class IconPainter extends CustomPainter {
     required bool shadow,
   }) {
     final isShimmer = shape.animation.type == IconLayerAnimationType.shimmer;
-    final motion = isShimmer ? LayerMotion.still : layerMotion(shape.animation, elapsed);
+    final animation = layerAnimationForPaint(
+      shape.animation,
+      shimmerDurationMsOverride: shimmerDurationMsOverride,
+    );
+    final motion =
+        isShimmer ? LayerMotion.still : layerMotion(animation, elapsed);
     final useShimmer = !shadow && isShimmer && _shimmerProgram != null;
     canvas.save();
     if (!isShimmer) {
@@ -174,7 +192,7 @@ class IconPainter extends CustomPainter {
     final paint = shadow
         ? _shadowPaint(shape, scale, motion)
         : useShimmer
-            ? _shimmerPaint(shape, scale)
+            ? _shimmerPaint(shape, scale, animation)
             : _paint(shape, scale, motion);
     canvas.drawPath(shadow ? path.shift(shadowShift) : path, paint);
     canvas.restore();
@@ -204,11 +222,15 @@ class IconPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
   }
 
-  Paint _shimmerPaint(IconShape shape, double scale) {
+  Paint _shimmerPaint(
+    IconShape shape,
+    double scale,
+    IconLayerAnimationDescriptor animation,
+  ) {
     final bounds = shapePath(shape).getBounds();
     final shader = _shimmerProgram!.fragmentShader();
     final p = shape.animation.shimmer;
-    final cycleT = _easedCycle(shape.animation, elapsed);
+    final cycleT = _easedCycle(animation, elapsed);
     final time = cycleT * 2 * math.pi;
     _setShimmerUniforms(
       shader,
@@ -271,7 +293,7 @@ class IconPainter extends CustomPainter {
     shader.setFloat(i++, params.instanceSeed.toDouble());
     shader.setFloat(
       i++,
-      normalizeShimmerPixelBlockSize(params.pixelBlockSize).toDouble(),
+      normalizeShimmerPixelBlockSizeForRender(params.pixelBlockSize).toDouble(),
     );
   }
 
@@ -303,7 +325,22 @@ class IconPainter extends CustomPainter {
       oldDelegate.assembly != assembly ||
       oldDelegate.appearance != appearance ||
       oldDelegate.palette != palette ||
-      oldDelegate.elapsed != elapsed;
+      oldDelegate.elapsed != elapsed ||
+      oldDelegate.shimmerDurationMsOverride != shimmerDurationMsOverride ||
+      !_intListEq(
+        oldDelegate.shimmerPixelBlockSizePool,
+        shimmerPixelBlockSizePool,
+      );
+
+  static bool _intListEq(List<int>? a, List<int>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return a == b;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 }
 
 /// How far [animation] has moved at [elapsed]. A still layer is the identity.

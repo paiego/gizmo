@@ -11,12 +11,25 @@ class LayerAnimationScope extends InheritedWidget {
     required this.materializePool,
     required this.layerAnimations,
     required this.onMaterializePool,
+    required this.shimmerDurationMsOverride,
+    required this.shimmerPixelBlockSizePool,
+    required this.onShimmerDurationMs,
+    required this.onShimmerPixelBlockSizePool,
     required super.child,
   });
 
   final List<IconLayerAnimationType> materializePool;
   final LayerAnimationStore layerAnimations;
+
+  /// When null, shimmer layers keep per-icon random [durationMs] at paint.
+  final int? shimmerDurationMsOverride;
+
+  /// Sizes eligible for per-icon random [ShimmerAnimationParams.pixelBlockSize].
+  final List<int> shimmerPixelBlockSizePool;
+
   final ValueChanged<List<IconLayerAnimationType>> onMaterializePool;
+  final ValueChanged<int> onShimmerDurationMs;
+  final ValueChanged<List<int>> onShimmerPixelBlockSizePool;
 
   static LayerAnimationScope? maybeOf(BuildContext context) {
     return context.dependOnInheritedWidgetOfExactType<LayerAnimationScope>();
@@ -26,14 +39,32 @@ class LayerAnimationScope extends InheritedWidget {
     return maybeOf(context)?.materializePool;
   }
 
+  static int? maybeShimmerDurationMsOverride(BuildContext context) {
+    return maybeOf(context)?.shimmerDurationMsOverride;
+  }
+
+  static List<int>? maybeShimmerPixelBlockSizePool(BuildContext context) {
+    return maybeOf(context)?.shimmerPixelBlockSizePool;
+  }
+
   @override
   bool updateShouldNotify(LayerAnimationScope oldWidget) =>
-      !_listEq(materializePool, oldWidget.materializePool);
+      !_listEq(materializePool, oldWidget.materializePool) ||
+      shimmerDurationMsOverride != oldWidget.shimmerDurationMsOverride ||
+      !_intListEq(shimmerPixelBlockSizePool, oldWidget.shimmerPixelBlockSizePool);
 
   static bool _listEq(
     List<IconLayerAnimationType> a,
     List<IconLayerAnimationType> b,
   ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _intListEq(List<int> a, List<int> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
       if (a[i] != b[i]) return false;

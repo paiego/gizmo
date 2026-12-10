@@ -239,10 +239,14 @@ typedef _LayerAnimationPicker = IconLayerAnimationType Function(
 IconSnapshot materializeIcon(
   Assembly assembly, {
   Iterable<IconLayerAnimationType>? animationPool,
+  int? shimmerDurationMsOverride,
+  Iterable<int>? shimmerPixelBlockSizePool,
 }) {
   return _materializeIconInternal(
     assembly,
     animationPool: animationPool,
+    shimmerDurationMsOverride: shimmerDurationMsOverride,
+    shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
   );
 }
 
@@ -251,10 +255,14 @@ IconSnapshot materializeIcon(
 IconSnapshot materializeIconForGallery(
   Assembly assembly, {
   Iterable<IconLayerAnimationType>? animationPool,
+  int? shimmerDurationMsOverride,
+  Iterable<int>? shimmerPixelBlockSizePool,
 }) {
   return _materializeIconInternal(
     assembly,
     animationPool: animationPool,
+    shimmerDurationMsOverride: shimmerDurationMsOverride,
+    shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
     pickAnimationType: _pickGalleryAnimationType,
   );
 }
@@ -262,6 +270,8 @@ IconSnapshot materializeIconForGallery(
 IconSnapshot _materializeIconInternal(
   Assembly assembly, {
   Iterable<IconLayerAnimationType>? animationPool,
+  int? shimmerDurationMsOverride,
+  Iterable<int>? shimmerPixelBlockSizePool,
   _LayerAnimationPicker? pickAnimationType,
 }) {
   final geometry = [
@@ -276,11 +286,19 @@ IconSnapshot _materializeIconInternal(
       final rng = math.Random(_seed(assembly, 991) + attempt * 41);
       final pool = resolveMaterializeAnimationPool(animationPool);
       final animatedLayers = pickAnimationType == null
-          ? applySingleRandomLayerAnimation(layers, rng, animationPool: pool)
+          ? applySingleRandomLayerAnimation(
+              layers,
+              rng,
+              animationPool: pool,
+              shimmerDurationMsOverride: shimmerDurationMsOverride,
+              shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
+            )
           : applyLayerAnimationWithType(
               layers,
               rng,
               pickAnimationType(pool, rng),
+              shimmerDurationMsOverride: shimmerDurationMsOverride,
+              shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
             );
       final snapshot = IconSnapshot(animatedLayers);
       if (iconSnapshotPolygonColorGapSatisfied(snapshot)) return snapshot;
@@ -347,29 +365,41 @@ List<IconShape> applySingleRandomLayerAnimation(
   List<IconShape> layers,
   math.Random random, {
   Iterable<IconLayerAnimationType>? animationPool,
+  int? shimmerDurationMsOverride,
+  Iterable<int>? shimmerPixelBlockSizePool,
 }) {
   if (layers.length != 3) {
     throw ArgumentError.value(layers.length, 'layers', 'expected 3 shapes');
   }
   final animatedTypes = resolveMaterializeAnimationPool(animationPool);
   final type = animatedTypes[random.nextInt(animatedTypes.length)];
-  return applyLayerAnimationWithType(layers, random, type);
+  return applyLayerAnimationWithType(
+    layers,
+    random,
+    type,
+    shimmerDurationMsOverride: shimmerDurationMsOverride,
+    shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
+  );
 }
 
 List<IconShape> applyLayerAnimationWithType(
   List<IconShape> layers,
   math.Random random,
-  IconLayerAnimationType type,
-) {
+  IconLayerAnimationType type, {
+  int? shimmerDurationMsOverride,
+  Iterable<int>? shimmerPixelBlockSizePool,
+}) {
   if (layers.length != 3) {
     throw ArgumentError.value(layers.length, 'layers', 'expected 3 shapes');
   }
   final animatedLayer = type == IconLayerAnimationType.shimmer
       ? shimmerReleaseAnimatedLayerIndex
       : random.nextInt(3);
-  final span =
-      iconLayerAnimationDurationMsMax - iconLayerAnimationDurationMsMin + 1;
-  final durationMs = iconLayerAnimationDurationMsMin + random.nextInt(span);
+  final durationMs = materializeLayerDurationMs(
+    type,
+    random,
+    shimmerDurationMsOverride: shimmerDurationMsOverride,
+  );
   final easing = IconLayerAnimationEasing
       .values[random.nextInt(IconLayerAnimationEasing.values.length)];
   final slideOffsetAngleRadians = type == IconLayerAnimationType.slide
@@ -380,7 +410,10 @@ List<IconShape> applyLayerAnimationWithType(
     durationMs: durationMs,
     easing: easing,
     shimmer: type == IconLayerAnimationType.shimmer
-        ? ShimmerAnimationParams.random(random)
+        ? ShimmerAnimationParams.random(
+            random,
+            pixelBlockSizes: shimmerPixelBlockSizePool,
+          )
         : ShimmerAnimationParams.empty,
     slideOffsetAngleRadians: slideOffsetAngleRadians,
   );

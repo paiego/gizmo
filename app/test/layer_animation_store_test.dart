@@ -26,4 +26,20 @@ void main() {
     expect(pool, isNot(contains(IconLayerAnimationType.slide)));
     expect(pool, contains(IconLayerAnimationType.pulse));
   });
+
+  test('shimmer duration override round-trips', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LayerAnimationStore();
+    expect(await store.readShimmerDurationMsOverride(), isNull);
+    await store.setShimmerDurationMsOverride(900);
+    expect(await store.readShimmerDurationMsOverride(), 900);
+  });
+
+  test('shimmer block size pool respects toggles', () async {
+    SharedPreferences.setMockInitialValues({
+      LayerAnimationStore.storageKeyShimmerBlockSizeEnabled(1): false,
+    });
+    final store = LayerAnimationStore();
+    expect(await store.shimmerPixelBlockSizePool(), [2, 3]);
+  });
 }
