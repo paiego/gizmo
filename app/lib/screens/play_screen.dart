@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:gizmo_rules/gizmo_rules.dart';
 
+import '../account/account.dart';
+import '../account/account_scope.dart';
 import '../account/local_score.dart';
 import '../debug/icon_log_store.dart';
 import '../game/session.dart';
@@ -48,6 +50,7 @@ class PlayScreen extends StatefulWidget {
   const PlayScreen({
     super.key,
     required this.playerName,
+    this.onOpenProfile,
     this.session,
     this.adminMode = false,
     this.iconDebugLog = false,
@@ -68,6 +71,7 @@ class PlayScreen extends StatefulWidget {
   });
 
   final String playerName;
+  final VoidCallback? onOpenProfile;
   final GameSession? session;
   final bool adminMode;
   final bool iconDebugLog;
@@ -113,6 +117,7 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
   int? _tapped;
   Timer? _timer;
   var _alive = true;
+  GizmoAccount? _syncedPlaySettings;
 
   @override
   void initState() {
@@ -132,6 +137,7 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
           advancedLookDurationRampSlope: widget.advancedLookDurationRampSlope,
           materializeAnimationPool: widget.materializeAnimationPool,
         );
+    _syncedPlaySettings = _playSettingsSnapshot();
     _look = AnimationController(vsync: this, duration: _lookTime)
       ..addStatusListener(_onLook);
     _exit = AnimationController(
@@ -141,6 +147,50 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
     _enter = AnimationController(vsync: this, duration: _travelTime);
     _cheer = AnimationController(vsync: this, duration: _correctTime);
     _startRound(notify: false);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final liveAccount = AccountScope.maybeOf(context);
+    if (liveAccount != null) {
+      _syncPlaySettingsFromAccount(liveAccount);
+    }
+  }
+
+  void _syncPlaySettingsFromAccount(GizmoAccount account) {
+    if (_syncedPlaySettings != null &&
+        GizmoAccount.playSettingsEqual(_syncedPlaySettings!, account)) {
+      return;
+    }
+    _syncedPlaySettings = account;
+    _session.applyPlaySettings(
+      decoySimilarity: account.decoySimilarity,
+      decoySimilarityMax: account.decoySimilarityMax,
+      decoySimilarityRampSlope: account.decoySimilarityRampSlope,
+      levelBasedProximity: account.levelBasedProximity,
+      advancedDecoysMin: account.advancedDecoysMin,
+      advancedDecoysMax: account.advancedDecoysMax,
+      advancedDecoysRampSlope: account.advancedDecoysRampSlope,
+      advancedLookDurationMinMs: account.advancedLookDurationMinMs,
+      advancedLookDurationMaxMs: account.advancedLookDurationMaxMs,
+      advancedLookDurationRampSlope: account.advancedLookDurationRampSlope,
+    );
+  }
+
+  GizmoAccount _playSettingsSnapshot() {
+    return GizmoAccount(
+      decoySimilarity: _session.decoySimilarity,
+      decoySimilarityMax: _session.decoySimilarityMax,
+      decoySimilarityRampSlope: _session.decoySimilarityRampSlope,
+      levelBasedProximity: _session.levelBasedProximity,
+      advancedDecoysMin: _session.advancedDecoysMin,
+      advancedDecoysMax: _session.advancedDecoysMax,
+      advancedDecoysRampSlope: _session.advancedDecoysRampSlope,
+      advancedLookDurationMinMs: _session.advancedLookDurationMinMs,
+      advancedLookDurationMaxMs: _session.advancedLookDurationMaxMs,
+      advancedLookDurationRampSlope: _session.advancedLookDurationRampSlope,
+    );
   }
 
   void _onLook(AnimationStatus status) {
@@ -155,6 +205,10 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
   }
 
   void _startRound({bool notify = true}) {
+    final liveAccount = AccountScope.maybeOf(context);
+    if (liveAccount != null) {
+      _syncPlaySettingsFromAccount(liveAccount);
+    }
     _timer?.cancel();
     _round = _session.deal();
     if (widget.iconDebugLog) {
@@ -179,10 +233,10 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
     _look.duration = Duration(
       milliseconds: resolveLookDurationMs(
         level: _session.level,
-        levelBasedProximity: widget.levelBasedProximity,
-        minMs: widget.advancedLookDurationMinMs,
-        maxMs: widget.advancedLookDurationMaxMs,
-        rampSlope: widget.advancedLookDurationRampSlope,
+        levelBasedProximity: _session.levelBasedProximity,
+        minMs: _session.advancedLookDurationMinMs,
+        maxMs: _session.advancedLookDurationMaxMs,
+        rampSlope: _session.advancedLookDurationRampSlope,
       ),
     );
     _look.forward(from: 0);
@@ -271,22 +325,23 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
     if (finished) {
       _alive = false;
       _timer?.cancel();
+      final settings = _playSettingsSnapshot();
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (context) => ResultScreen(
             playerName: widget.playerName,
             transcript: _session.transcript(widget.playerName),
             adminMode: widget.adminMode,
-            decoySimilarity: widget.decoySimilarity,
-            decoySimilarityMax: widget.decoySimilarityMax,
-            decoySimilarityRampSlope: widget.decoySimilarityRampSlope,
-            levelBasedProximity: widget.levelBasedProximity,
-            advancedDecoysMin: widget.advancedDecoysMin,
-            advancedDecoysMax: widget.advancedDecoysMax,
-            advancedDecoysRampSlope: widget.advancedDecoysRampSlope,
-            advancedLookDurationMinMs: widget.advancedLookDurationMinMs,
-            advancedLookDurationMaxMs: widget.advancedLookDurationMaxMs,
-            advancedLookDurationRampSlope: widget.advancedLookDurationRampSlope,
+            decoySimilarity: settings.decoySimilarity,
+            decoySimilarityMax: settings.decoySimilarityMax,
+            decoySimilarityRampSlope: settings.decoySimilarityRampSlope,
+            levelBasedProximity: settings.levelBasedProximity,
+            advancedDecoysMin: settings.advancedDecoysMin,
+            advancedDecoysMax: settings.advancedDecoysMax,
+            advancedDecoysRampSlope: settings.advancedDecoysRampSlope,
+            advancedLookDurationMinMs: settings.advancedLookDurationMinMs,
+            advancedLookDurationMaxMs: settings.advancedLookDurationMaxMs,
+            advancedLookDurationRampSlope: settings.advancedLookDurationRampSlope,
             userId: widget.userId,
             localOnly: widget.localOnly,
             scores: widget.scores,
@@ -329,6 +384,12 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
                     onPressed: () => Navigator.maybePop(context),
                     icon: Icon(Icons.arrow_back, color: chrome.ink),
                   ),
+                  if (widget.onOpenProfile != null)
+                    IconButton(
+                      tooltip: 'Profile',
+                      onPressed: widget.onOpenProfile,
+                      icon: Icon(Icons.tune, color: chrome.ink),
+                    ),
                   Expanded(
                     child: Row(
                       children: [

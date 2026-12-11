@@ -251,9 +251,9 @@ const double _instantRampSlopeThreshold = 0.999;
 
 /// Fraction of the start→max span applied at [level] when ramping (0..1).
 ///
-/// [rampSlope] is 0..1 from the profile UI. 0 keeps progress at zero (flat at
-/// start similarity). 1 jumps to max on the first level. Values in between use
-/// an exponential curve across levels up to [maxLevel].
+/// [rampSlope] is 0..1 from the profile UI. 0 ramps linearly by level. 1 jumps
+/// to max on the first level. Values in between use an exponential curve across
+/// levels up to [maxLevel].
 double decoySimilarityRampProgress({
   required int level,
   required double rampSlope,
@@ -266,7 +266,10 @@ double decoySimilarityRampProgress({
     throw ArgumentError.value(maxLevel, 'maxLevel', 'maxLevel starts at 1.');
   }
   final slope = _clampSimilarity(rampSlope);
-  if (slope <= 0) return 0;
+  if (slope <= 0) {
+    if (level >= maxLevel || maxLevel == 1) return 1;
+    return ((level - 1) / (maxLevel - 1)).clamp(0.0, 1.0);
+  }
   if (slope >= _instantRampSlopeThreshold) return 1;
   if (level >= maxLevel || maxLevel == 1) return 1;
   final t = (level - 1) / (maxLevel - 1);

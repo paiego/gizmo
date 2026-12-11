@@ -63,7 +63,7 @@ class AccountRepository {
       decoySimilarityMax: _similarity(prefs.getDouble(decoySimilarityMaxKey), 1),
       decoySimilarityRampSlope:
           _similarity(prefs.getDouble(decoySimilarityRampSlopeKey), 0.5),
-      levelBasedProximity: prefs.getBool(levelBasedProximityKey) ?? false,
+      levelBasedProximity: prefs.getBool(levelBasedProximityKey) ?? true,
       advancedDecoysMin: _decoyCount(
         prefs.getInt(advancedDecoysMinKey),
         advancedDecoysMinDefault,

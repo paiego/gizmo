@@ -42,18 +42,43 @@ class GameSession {
   final bool adminMode;
 
   /// Start similarity; see [levelBasedProximity].
-  final double decoySimilarity;
-  final double decoySimilarityMax;
-  final double decoySimilarityRampSlope;
+  double decoySimilarity;
+  double decoySimilarityMax;
+  double decoySimilarityRampSlope;
 
   /// When false, [decoySimilarity] alone sets how close decoys are.
-  final bool levelBasedProximity;
-  final int advancedDecoysMin;
-  final int advancedDecoysMax;
-  final double advancedDecoysRampSlope;
-  final int advancedLookDurationMinMs;
-  final int advancedLookDurationMaxMs;
-  final double advancedLookDurationRampSlope;
+  bool levelBasedProximity;
+  int advancedDecoysMin;
+  int advancedDecoysMax;
+  double advancedDecoysRampSlope;
+  int advancedLookDurationMinMs;
+  int advancedLookDurationMaxMs;
+  double advancedLookDurationRampSlope;
+
+  /// Updates difficulty fields from profile without resetting score or level.
+  void applyPlaySettings({
+    required double decoySimilarity,
+    required double decoySimilarityMax,
+    required double decoySimilarityRampSlope,
+    required bool levelBasedProximity,
+    required int advancedDecoysMin,
+    required int advancedDecoysMax,
+    required double advancedDecoysRampSlope,
+    required int advancedLookDurationMinMs,
+    required int advancedLookDurationMaxMs,
+    required double advancedLookDurationRampSlope,
+  }) {
+    this.decoySimilarity = decoySimilarity;
+    this.decoySimilarityMax = decoySimilarityMax;
+    this.decoySimilarityRampSlope = decoySimilarityRampSlope;
+    this.levelBasedProximity = levelBasedProximity;
+    this.advancedDecoysMin = advancedDecoysMin;
+    this.advancedDecoysMax = advancedDecoysMax;
+    this.advancedDecoysRampSlope = advancedDecoysRampSlope;
+    this.advancedLookDurationMinMs = advancedLookDurationMinMs;
+    this.advancedLookDurationMaxMs = advancedLookDurationMaxMs;
+    this.advancedLookDurationRampSlope = advancedLookDurationRampSlope;
+  }
 
   /// Layer animation types [buildRound] may assign when materializing icons.
   final List<IconLayerAnimationType> materializeAnimationPool;

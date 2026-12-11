@@ -128,6 +128,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
         MaterialPageRoute(
           builder: (context) => PlayScreen(
             playerName: ticket.account.username!,
+            onOpenProfile: _openProfile,
             adminMode: ticket.account.playingAdmin,
             iconDebugLog: ticket.account.admin && ticket.account.iconDebugLog,
             decoySimilarity: ticket.account.decoySimilarity,
@@ -170,7 +171,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           account: widget.account,
           repository: widget.repository,
           onAccount: widget.onAccount,
-          layerAnimationScope: LayerAnimationScope.maybeOf(context),
         ),
       ),
     );

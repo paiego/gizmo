@@ -14,6 +14,16 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('level-based proximity defaults on for a fresh install', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = AccountRepository(
+      names: NameStore(),
+      palettes: PaletteStore(),
+    );
+    final loaded = await repository.read();
+    expect(loaded.levelBasedProximity, isTrue);
+  });
+
   test('sign-in does not mint an id before Firebase is started', () async {
     expect(firebaseIsReady(), isFalse);
     await expectLater(

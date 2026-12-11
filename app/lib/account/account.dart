@@ -16,7 +16,7 @@ class GizmoAccount {
     this.decoySimilarity = 0,
     this.decoySimilarityMax = 1,
     this.decoySimilarityRampSlope = 0.5,
-    this.levelBasedProximity = false,
+    this.levelBasedProximity = true,
     this.advancedDecoysMin = advancedDecoysMinDefault,
     this.advancedDecoysMax = advancedDecoysMaxDefault,
     this.advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
@@ -75,6 +75,20 @@ class GizmoAccount {
   bool get signedIn => firebaseId != null && firebaseId!.isNotEmpty;
 
   bool get playingAdmin => admin && adminMode;
+
+  /// Difficulty fields copied into [GameSession] at play start and mid-run sync.
+  static bool playSettingsEqual(GizmoAccount a, GizmoAccount b) {
+    return a.decoySimilarity == b.decoySimilarity &&
+        a.decoySimilarityMax == b.decoySimilarityMax &&
+        a.decoySimilarityRampSlope == b.decoySimilarityRampSlope &&
+        a.levelBasedProximity == b.levelBasedProximity &&
+        a.advancedDecoysMin == b.advancedDecoysMin &&
+        a.advancedDecoysMax == b.advancedDecoysMax &&
+        a.advancedDecoysRampSlope == b.advancedDecoysRampSlope &&
+        a.advancedLookDurationMinMs == b.advancedLookDurationMinMs &&
+        a.advancedLookDurationMaxMs == b.advancedLookDurationMaxMs &&
+        a.advancedLookDurationRampSlope == b.advancedLookDurationRampSlope;
+  }
 
   GizmoAccount copyWith({
     String? firebaseId,

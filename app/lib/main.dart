@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:gizmo_rules/gizmo_rules.dart';
 
 import 'account/account.dart';
+import 'account/account_scope.dart';
 import 'firebase_options.dart';
 import 'account/account_repository.dart';
 import 'api/gizmo_client.dart';
@@ -113,9 +114,11 @@ class _GizmoAppState extends State<GizmoApp> {
         shimmerPixelBlockSizePool: _shimmerPixelBlockSizePool,
         onShimmerDurationMs: _onShimmerDurationMs,
         onShimmerPixelBlockSizePool: _onShimmerPixelBlockSizePool,
-        child: GizmoScope(
-          client: _client,
-          child: MaterialApp(
+        child: AccountScope(
+          account: _account,
+          child: GizmoScope(
+            client: _client,
+            child: MaterialApp(
             title: 'Gizmo',
             debugShowCheckedModeBanner: false,
             theme: buildGizmoTheme(look),
@@ -130,6 +133,7 @@ class _GizmoAppState extends State<GizmoApp> {
                         repository: _accounts,
                         onAccount: (value) => setState(() => _account = value),
                       ),
+            ),
           ),
         ),
       ),

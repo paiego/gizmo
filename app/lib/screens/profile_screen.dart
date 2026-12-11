@@ -20,13 +20,11 @@ class ProfileScreen extends StatefulWidget {
     required this.account,
     required this.repository,
     required this.onAccount,
-    this.layerAnimationScope,
   });
 
   final GizmoAccount account;
   final AccountRepository repository;
   final ValueChanged<GizmoAccount> onAccount;
-  final LayerAnimationScope? layerAnimationScope;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -34,7 +32,7 @@ class ProfileScreen extends StatefulWidget {
 
 String _rampSlopeLabel(double slope) {
   if (slope >= 0.999) return 'Instant max';
-  if (slope <= 0) return 'Flat (start only)';
+  if (slope <= 0) return 'Linear';
   return slope.toStringAsFixed(2);
 }
 
@@ -51,19 +49,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     for (final size in shimmerPixelBlockSizeOptions) size: true,
   };
 
-  LayerAnimationStore? get _layerAnimations =>
-      widget.layerAnimationScope?.layerAnimations;
+  LayerAnimationStore? _layerAnimationsOf(BuildContext context) =>
+      LayerAnimationScope.maybeOf(context)?.layerAnimations;
+
+  var _animationPrefsLoaded = false;
 
   @override
   void initState() {
     super.initState();
     _account = widget.account;
     _username = TextEditingController(text: _account.username ?? '');
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_animationPrefsLoaded) return;
+    _animationPrefsLoaded = true;
     _loadAnimationPrefs();
   }
 
   Future<void> _loadAnimationPrefs() async {
-    final store = _layerAnimations;
+    final store = _layerAnimationsOf(context);
     if (store == null) return;
     final enabled = await store.readEnabledByType();
     final blockSizes = await store.readShimmerBlockSizeEnabled();
@@ -78,24 +85,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     IconLayerAnimationType type,
     bool enabled,
   ) async {
-    final store = _layerAnimations;
-    if (store == null) return;
+    final scope = LayerAnimationScope.maybeOf(context);
+    final store = scope?.layerAnimations;
+    if (scope == null || store == null) return;
     await store.setEnabled(type, enabled);
     final pool = await store.materializePool();
-    widget.layerAnimationScope?.onMaterializePool(pool);
+    scope.onMaterializePool(pool);
     if (!mounted) return;
     setState(() {
       _animationEnabled = {..._animationEnabled, type: enabled};
     });
   }
 
-  int get _shimmerDurationSliderMs =>
-      widget.layerAnimationScope?.shimmerDurationMsOverride ??
-      shimmerDurationOverrideMsDefaultDisplay;
-
   void _onShimmerDurationChanged(double value) {
-    final scope = widget.layerAnimationScope;
-    final store = _layerAnimations;
+    final scope = LayerAnimationScope.maybeOf(context);
+    final store = scope?.layerAnimations;
     if (scope == null || store == null) return;
     final ms = value.round().clamp(
           iconLayerAnimationDurationMsMin,
@@ -103,11 +107,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         );
     scope.onShimmerDurationMs(ms);
     unawaited(store.setShimmerDurationMsOverride(ms));
+    if (!mounted) return;
+    setState(() {});
   }
 
   Future<void> _setShimmerBlockSizeEnabled(int blockSize, bool enabled) async {
-    final store = _layerAnimations;
-    final scope = widget.layerAnimationScope;
+    final scope = LayerAnimationScope.maybeOf(context);
+    final store = scope?.layerAnimations;
     if (store == null || scope == null) return;
     await store.setShimmerBlockSizeEnabled(blockSize, enabled);
     final pool = await store.shimmerPixelBlockSizePool();
@@ -520,7 +526,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       )
                   : null,
             ),
-            if (_layerAnimations != null) ...[
+            if (_layerAnimationsOf(context) != null) ...[
               const SizedBox(height: 8),
               Text('Layer animations', style: TextStyle(color: look.ink)),
               const SizedBox(height: 4),
@@ -541,25 +547,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 8),
               Text('Shimmer duration', style: TextStyle(color: look.ink)),
               const SizedBox(height: 4),
-              Text(
-                '$_shimmerDurationSliderMs ms — live on play and icon gallery while you drag.',
-                style: TextStyle(color: look.muted),
-              ),
-              Slider(
-                key: const ValueKey('shimmer-duration-ms'),
-                value: _shimmerDurationSliderMs
-                    .toDouble()
-                    .clamp(
-                      iconLayerAnimationDurationMsMin.toDouble(),
-                      iconLayerAnimationDurationMsMax.toDouble(),
-                    ),
-                min: iconLayerAnimationDurationMsMin.toDouble(),
-                max: iconLayerAnimationDurationMsMax.toDouble(),
-                divisions: iconLayerAnimationDurationMsMax -
-                    iconLayerAnimationDurationMsMin,
-                activeColor: look.ink,
-                label: '$_shimmerDurationSliderMs ms',
-                onChanged: _onShimmerDurationChanged,
+              Builder(
+                builder: (context) {
+                  final shimmerMs =
+                      LayerAnimationScope.maybeShimmerDurationMsOverride(
+                            context,
+                          ) ??
+                          shimmerDurationOverrideMsDefaultDisplay;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$shimmerMs ms — live on play and icon gallery while you drag.',
+                        style: TextStyle(color: look.muted),
+                      ),
+                      Slider(
+                        key: const ValueKey('shimmer-duration-ms'),
+                        value: shimmerMs
+                            .toDouble()
+                            .clamp(
+                              iconLayerAnimationDurationMsMin.toDouble(),
+                              iconLayerAnimationDurationMsMax.toDouble(),
+                            ),
+                        min: iconLayerAnimationDurationMsMin.toDouble(),
+                        max: iconLayerAnimationDurationMsMax.toDouble(),
+                        divisions: iconLayerAnimationDurationMsMax -
+                            iconLayerAnimationDurationMsMin,
+                        activeColor: look.ink,
+                        label: '$shimmerMs ms',
+                        onChanged: _onShimmerDurationChanged,
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 4),
               Text('Shimmer block random pool', style: TextStyle(color: look.ink)),
