@@ -816,14 +816,10 @@ const _boardMargin = 14.0;
 const _sizeMargin = 28.0;
 const _choiceGap = 12.0;
 
-/// Highest choice count. Every level uses a cell this full set can still pack.
-const _fullChoices = 8;
-
-/// One size for every level. The roomy early-game cell, capped so eight
-/// pictures still clear one another. The count on screen does not change it.
-double _iconSize(Size board) {
+/// Roomy early-game cell, capped so [count] pictures still clear one another.
+double _iconSize(Size board, int count) {
   final roomy = _roomySize(board);
-  final packed = _maxPackedCell(board, _fullChoices);
+  final packed = _maxPackedCell(board, count);
   return math.min(roomy, packed) * iconPaintScale;
 }
 
@@ -846,7 +842,7 @@ double _roomySize(Size board) {
 double _maxPackedCell(Size board, int count) {
   final innerW = math.max(0.0, board.width - _boardMargin * 2);
   final innerH = math.max(0.0, board.height - _boardMargin * 2);
-  var best = 48.0;
+  var best = 0.0;
   for (var columns = 1; columns <= count; columns++) {
     final rows = (count + columns - 1) ~/ columns;
     final cell = math.min(
@@ -855,7 +851,7 @@ double _maxPackedCell(Size board, int count) {
     );
     if (cell > best) best = cell;
   }
-  return best;
+  return best > 0 ? best : 32.0;
 }
 
 /// Largest cell for [slots] along one side. Ink stops 1px inside the cell,
@@ -903,7 +899,7 @@ _ChoiceLayout _choiceLayout(
   int seed, {
   double topInset = 0,
 }) {
-  final cell = _iconSize(board);
+  final cell = _iconSize(board, count);
   final minX = _boardMargin;
   final minY = _boardMargin + topInset;
   final maxX = math.max(minX, board.width - _boardMargin - cell);

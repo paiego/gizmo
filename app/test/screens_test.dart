@@ -659,6 +659,57 @@ void main() {
     expect(xs.length, greaterThan(1));
     expect(ys.length, greaterThan(1));
   });
+
+  testWidgets('thirteen choices pack without overlap at level 18', (tester) async {
+    _usePhoneSurface(tester);
+    final session = GameSession(
+      random: Random(9),
+      adminMode: true,
+      levelBasedProximity: true,
+      advancedDecoysMin: 12,
+      advancedDecoysMax: 12,
+    )..level = 18;
+    expect(
+      resolveChoiceCountForLevel(
+        level: 18,
+        levelBasedProximity: true,
+        minDecoys: 12,
+        maxDecoys: 12,
+      ),
+      13,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PlayScreen(
+          playerName: 'Paul',
+          session: session,
+          adminMode: true,
+          levelBasedProximity: true,
+          advancedDecoysMin: 12,
+          advancedDecoysMax: 12,
+        ),
+      ),
+    );
+    await _reachChoices(tester);
+    final icons = find.byType(IconView);
+    expect(icons, findsNWidgets(13));
+    final screen = tester.getRect(find.byType(Scaffold));
+    final rects = [
+      for (var index = 0; index < 13; index++) tester.getRect(icons.at(index)),
+    ];
+    final ink = rects.first.width - 2;
+    for (final rect in rects) {
+      expect(rect.left, greaterThanOrEqualTo(screen.left + 14 - 1));
+      expect(rect.right, lessThanOrEqualTo(screen.right - 14 + 1));
+      expect(rect.bottom, lessThanOrEqualTo(screen.bottom - 14 + 1));
+    }
+    for (var i = 0; i < rects.length; i++) {
+      for (var j = i + 1; j < rects.length; j++) {
+        final dist = (rects[i].center - rects[j].center).distance;
+        expect(dist, greaterThanOrEqualTo(ink + 12 - 1));
+      }
+    }
+  });
 }
 
 void _expectPalette(WidgetTester tester, IconPalette palette) {
