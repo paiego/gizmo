@@ -117,6 +117,7 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
   int? _tapped;
   Timer? _timer;
   var _alive = true;
+  var _didInitialRound = false;
   GizmoAccount? _syncedPlaySettings;
 
   @override
@@ -146,7 +147,6 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
     );
     _enter = AnimationController(vsync: this, duration: _travelTime);
     _cheer = AnimationController(vsync: this, duration: _correctTime);
-    _startRound(notify: false);
   }
 
   @override
@@ -155,6 +155,10 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
     final liveAccount = AccountScope.maybeOf(context);
     if (liveAccount != null) {
       _syncPlaySettingsFromAccount(liveAccount);
+    }
+    if (!_didInitialRound) {
+      _didInitialRound = true;
+      _startRound(notify: false);
     }
   }
 
