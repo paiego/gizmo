@@ -153,7 +153,7 @@ void main() {
     expect(await scores.read('uid-b'), isNull);
   });
 
-  test('a first launch with nothing cached cannot play offline', () async {
+  test('a guest can play offline without signing in', () async {
     SharedPreferences.setMockInitialValues({});
     Future<void> offline() async => throw const SignInOffline();
     final repository = AccountRepository(
@@ -163,15 +163,19 @@ void main() {
       pingReachable: offline,
     );
 
-    await expectLater(
-      repository.preparePlay(const GizmoAccount(username: 'Paul')),
-      throwsA(isA<PlayRequiresSignIn>()),
+    final ticket = await repository.preparePlay(
+      const GizmoAccount(username: 'Paul'),
     );
+
+    expect(ticket.localOnly, isTrue);
+    expect(ticket.userId, startsWith('guest-'));
+    expect(ticket.account.guestId, ticket.userId);
     expect((await repository.read()).firebaseId, isNull);
-    expect(await LocalScoreStore().read('uid-a'), isNull);
+    expect((await repository.read()).guestId, ticket.userId);
   });
 
-  test('signing out blocks offline play for the next person', () async {
+  test('after sign-out play continues as a guest without touching saved scores',
+      () async {
     SharedPreferences.setMockInitialValues({
       AccountRepository.firebaseIdKey: 'uid-a',
       NameStore.storageKey: 'Paul',
@@ -187,11 +191,29 @@ void main() {
     final signedOut = await repository.signOut(await repository.read());
 
     expect(signedOut.firebaseId, isNull);
-    await expectLater(
-      repository.preparePlay(signedOut),
-      throwsA(isA<PlayRequiresSignIn>()),
-    );
+    final ticket = await repository.preparePlay(signedOut);
+    expect(ticket.localOnly, isTrue);
+    expect(ticket.userId, startsWith('guest-'));
     expect((await LocalScoreStore().read('uid-a'))!.best, 4);
+  });
+
+  test('preparePlay as a guest does not call sign-in', () async {
+    SharedPreferences.setMockInitialValues({NameStore.storageKey: 'Paul'});
+    var signInCalls = 0;
+    final repository = AccountRepository(
+      names: NameStore(),
+      palettes: PaletteStore(),
+      requestUserId: () async {
+        signInCalls++;
+        return 'uid-online';
+      },
+    );
+
+    final ticket = await repository.preparePlay(await repository.read());
+
+    expect(signInCalls, 0);
+    expect(ticket.localOnly, isTrue);
+    expect(ticket.userId, startsWith('guest-'));
   });
 
   test('preparePlay reuses the cached user id without calling sign-in',

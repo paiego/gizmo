@@ -94,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       });
     } catch (_) {
       if (!mounted) return;
-      final id = widget.account.firebaseId;
+      final id = widget.account.localScoreUserId;
       final local =
           id == null || id.isEmpty ? null : await widget.scores.read(id);
       if (!mounted) return;

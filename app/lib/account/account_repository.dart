@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:gizmo_rules/gizmo_rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,6 +32,7 @@ class AccountRepository {
   final Future<void> Function() pingReachable;
 
   static const firebaseIdKey = 'account_firebase_id';
+  static const guestIdKey = 'account_guest_id';
   static const adminKey = 'account_admin';
   static const adminModeKey = 'account_admin_mode';
   static const iconDebugLogKey = 'account_icon_debug_log';
@@ -51,8 +54,10 @@ class AccountRepository {
     final username = await names.read();
     final themeId = await palettes.read();
     final firebaseId = prefs.getString(firebaseIdKey);
+    final guestId = prefs.getString(guestIdKey);
     return GizmoAccount(
       firebaseId: firebaseId == null || firebaseId.isEmpty ? null : firebaseId,
+      guestId: guestId == null || guestId.isEmpty ? null : guestId,
       username: username,
       admin: prefs.getBool(adminKey) ?? false,
       adminMode: prefs.getBool(adminModeKey) ?? false,
@@ -103,6 +108,9 @@ class AccountRepository {
       await prefs.remove(firebaseIdKey);
     } else {
       await prefs.setString(firebaseIdKey, account.firebaseId!);
+    }
+    if (account.guestId != null) {
+      await prefs.setString(guestIdKey, account.guestId!);
     }
     await prefs.setBool(adminKey, account.admin);
     await prefs.setBool(adminModeKey, account.admin && account.adminMode);
@@ -184,13 +192,9 @@ class AccountRepository {
 
   /// Decides whether a game may start.
   ///
-  /// When [current] already has a saved Firebase id, play starts without
-  /// opening the Google picker again until [signOut] clears it.
-  ///
-  /// Otherwise a successful sign-in starts an online game as the id it
-  /// returned. An offline or network failure starts a game only when a user
-  /// id is already saved, and only as that id. The score then stays on the
-  /// device. A first launch with nothing saved still has to sign in.
+  /// Signed-in users play online when Firebase is reachable, otherwise local
+  /// with their Firebase id. Guests play locally with a device id; Play does
+  /// not open Google sign-in. Sign-in from Profile still attaches Firebase.
   Future<PlayTicket> preparePlay(GizmoAccount current) async {
     if (current.signedIn) {
       final id = current.firebaseId!;
@@ -201,22 +205,30 @@ class AccountRepository {
         return PlayTicket(userId: id, localOnly: true, account: current);
       }
     }
-    try {
-      final id = await requestUserId();
-      if (id.isEmpty) {
-        throw StateError('Firebase did not return a user id.');
-      }
-      final next = current.copyWith(firebaseId: id);
-      await save(next);
-      return PlayTicket(userId: id, localOnly: false, account: next);
-    } on SignInOffline {
-      if (!current.signedIn) throw const PlayRequiresSignIn();
-      return PlayTicket(
-        userId: current.firebaseId!,
-        localOnly: true,
-        account: current,
-      );
-    }
+    final guestId = await _ensureGuestId(current);
+    final next = current.guestId == guestId
+        ? current
+        : current.copyWith(guestId: guestId);
+    if (next.guestId != current.guestId) await save(next);
+    return PlayTicket(userId: guestId, localOnly: true, account: next);
+  }
+
+  Future<String> _ensureGuestId(GizmoAccount current) async {
+    final existing = current.guestId;
+    if (existing != null && existing.isNotEmpty) return existing;
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(guestIdKey);
+    if (saved != null && saved.isNotEmpty) return saved;
+    final id = _mintGuestId();
+    await prefs.setString(guestIdKey, id);
+    return id;
+  }
+
+  static String _mintGuestId() {
+    final random = Random.secure();
+    final suffix = List.generate(8, (_) => random.nextInt(16).toRadixString(16))
+        .join();
+    return 'guest-$suffix';
   }
 
   Future<GizmoAccount> signOut(GizmoAccount current) async {

@@ -44,12 +44,16 @@ class IconView extends StatefulWidget {
     required this.size,
     this.appearance,
     this.palette,
+    this.animate = true,
   });
 
   final Assembly assembly;
   final IconSnapshot? appearance;
   final double size;
   final IconPalette? palette;
+
+  /// When false, paints the first animation frame and does not tick.
+  final bool animate;
 
   @override
   State<IconView> createState() => _IconViewState();
@@ -59,22 +63,44 @@ class _IconViewState extends State<IconView>
     with SingleTickerProviderStateMixin {
   Ticker? _ticker;
   Duration _elapsed = Duration.zero;
+  ui.FragmentShader? _shimmerShader;
+
+  bool get _shouldAnimate => playIconLayerAnimation && widget.animate;
 
   @override
   void initState() {
     super.initState();
     IconPainter.preloadShimmerShader().then((_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      _shimmerShader ??= IconPainter.shimmerProgram?.fragmentShader();
+      setState(() {});
     });
-    if (!playIconLayerAnimation) return;
+    if (!_shouldAnimate) return;
     _ticker = createTicker((elapsed) {
       setState(() => _elapsed = elapsed);
     })..start();
   }
 
   @override
+  void didUpdateWidget(IconView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animate == widget.animate) return;
+    if (_shouldAnimate) {
+      _ticker ??= createTicker((elapsed) {
+        setState(() => _elapsed = elapsed);
+      })..start();
+    } else {
+      _ticker?.dispose();
+      _ticker = null;
+      _elapsed = Duration.zero;
+    }
+  }
+
+  @override
   void dispose() {
     _ticker?.dispose();
+    _shimmerShader?.dispose();
+    _shimmerShader = null;
     super.dispose();
   }
 
@@ -95,6 +121,7 @@ class _IconViewState extends State<IconView>
               LayerAnimationScope.maybeShimmerDurationMsOverride(context),
           shimmerPixelBlockSizePool:
               LayerAnimationScope.maybeShimmerPixelBlockSizePool(context),
+          shimmerShader: _shimmerShader,
         ),
         size: Size.square(widget.size),
       ),
@@ -111,6 +138,7 @@ class IconPainter extends CustomPainter {
     this.animationPool,
     this.shimmerDurationMsOverride,
     this.shimmerPixelBlockSizePool,
+    this.shimmerShader,
   });
 
   final Assembly assembly;
@@ -122,12 +150,16 @@ class IconPainter extends CustomPainter {
   final List<IconLayerAnimationType>? animationPool;
   final int? shimmerDurationMsOverride;
   final List<int>? shimmerPixelBlockSizePool;
+  final ui.FragmentShader? shimmerShader;
 
   @visibleForTesting
   static int paintCount = 0;
 
   static ui.FragmentProgram? _shimmerProgram;
   static Future<void>? _shimmerLoad;
+
+  @visibleForTesting
+  static ui.FragmentProgram? get shimmerProgram => _shimmerProgram;
 
   /// Loads [shimmer.frag] once; safe to call from tests before pumping frames.
   static Future<void> preloadShimmerShader() {
@@ -228,7 +260,7 @@ class IconPainter extends CustomPainter {
     IconLayerAnimationDescriptor animation,
   ) {
     final bounds = shapePath(shape).getBounds();
-    final shader = _shimmerProgram!.fragmentShader();
+    final shader = shimmerShader ?? _shimmerProgram!.fragmentShader();
     final p = shape.animation.shimmer;
     final cycleT = _easedCycle(animation, elapsed);
     final time = cycleT * 2 * math.pi;

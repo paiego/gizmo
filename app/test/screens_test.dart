@@ -413,7 +413,7 @@ void main() {
     expect(find.byKey(const ValueKey('gallery-icon-99')), findsOneWidget);
   });
 
-  testWidgets('a first launch cannot play while offline', (tester) async {
+  testWidgets('a guest can play while offline without signing in', (tester) async {
     SharedPreferences.setMockInitialValues({NameStore.storageKey: 'Paul'});
     await tester.pumpWidget(
       GizmoApp(
@@ -432,8 +432,8 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Sign in to play.'), findsOneWidget);
-    expect(find.byType(PlayScreen), findsNothing);
+    expect(find.byType(PlayScreen), findsOneWidget);
+    expect(find.text('Sign in to play.'), findsNothing);
   });
 
   testWidgets('offline play starts only for the saved account', (tester) async {

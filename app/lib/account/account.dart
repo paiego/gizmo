@@ -7,6 +7,7 @@ import 'package:gizmo_rules/gizmo_rules.dart';
 class GizmoAccount {
   const GizmoAccount({
     this.firebaseId,
+    this.guestId,
     this.username,
     this.admin = false,
     this.adminMode = false,
@@ -28,6 +29,10 @@ class GizmoAccount {
   static const defaultPictureId = 'disc';
 
   final String? firebaseId;
+
+  /// Device-local id for play without Firebase sign-in. Scores stay on device.
+  final String? guestId;
+
   final String? username;
   final bool admin;
 
@@ -74,6 +79,13 @@ class GizmoAccount {
 
   bool get signedIn => firebaseId != null && firebaseId!.isNotEmpty;
 
+  /// Firebase id when signed in; otherwise the saved guest id for local scores.
+  String? get localScoreUserId {
+    if (signedIn) return firebaseId;
+    final id = guestId;
+    return id == null || id.isEmpty ? null : id;
+  }
+
   bool get playingAdmin => admin && adminMode;
 
   /// Difficulty fields copied into [GameSession] at play start and mid-run sync.
@@ -93,6 +105,8 @@ class GizmoAccount {
   GizmoAccount copyWith({
     String? firebaseId,
     bool clearFirebaseId = false,
+    String? guestId,
+    bool clearGuestId = false,
     String? username,
     bool clearUsername = false,
     bool? admin,
@@ -113,6 +127,7 @@ class GizmoAccount {
   }) {
     return GizmoAccount(
       firebaseId: clearFirebaseId ? null : (firebaseId ?? this.firebaseId),
+      guestId: clearGuestId ? null : (guestId ?? this.guestId),
       username: clearUsername ? null : (username ?? this.username),
       admin: admin ?? this.admin,
       adminMode: adminMode ?? this.adminMode,

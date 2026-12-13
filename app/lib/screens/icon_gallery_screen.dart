@@ -20,6 +20,27 @@ const double galleryPadding = 16;
 /// One thousand legal icons that do not paint as the same picture.
 final List<Assembly> galleryAssemblies = _pickGallery();
 
+/// Materialized gallery icons, keyed by index. Cleared when pool inputs change.
+final Map<int, IconSnapshot> _galleryAppearanceCache = {};
+
+void clearGalleryAppearanceCache() => _galleryAppearanceCache.clear();
+
+IconSnapshot _galleryAppearance(
+  int index, {
+  Iterable<IconLayerAnimationType>? animationPool,
+  int? shimmerDurationMsOverride,
+  Iterable<int>? shimmerPixelBlockSizePool,
+}) {
+  return _galleryAppearanceCache.putIfAbsent(index, () {
+    return materializeIconForGallery(
+      galleryAssemblies[index],
+      animationPool: animationPool,
+      shimmerDurationMsOverride: shimmerDurationMsOverride,
+      shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
+    );
+  });
+}
+
 /// Row height that fits [galleryVisibleRows] in [viewportHeight].
 double galleryRowExtent(double viewportHeight) {
   final inner = viewportHeight - galleryPadding - galleryGap * 3;
@@ -27,8 +48,19 @@ double galleryRowExtent(double viewportHeight) {
   return inner / galleryVisibleRows;
 }
 
-class IconGalleryScreen extends StatelessWidget {
+class IconGalleryScreen extends StatefulWidget {
   const IconGalleryScreen({super.key});
+
+  @override
+  State<IconGalleryScreen> createState() => _IconGalleryScreenState();
+}
+
+class _IconGalleryScreenState extends State<IconGalleryScreen> {
+  @override
+  void initState() {
+    super.initState();
+    clearGalleryAppearanceCache();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,9 +81,17 @@ class IconGalleryScreen extends StatelessWidget {
                   galleryGap * (galleryColumns - 1)) /
               galleryColumns;
           final iconSize = math.max(24.0, math.min(cellWidth, extent) - 20);
+          final pool = LayerAnimationScope.maybePool(context);
+          final shimmerDurationMsOverride =
+              LayerAnimationScope.maybeShimmerDurationMsOverride(context);
+          final shimmerPixelBlockSizePool =
+              LayerAnimationScope.maybeShimmerPixelBlockSizePool(context);
           return GridView.builder(
             key: const ValueKey('icon-gallery'),
             padding: const EdgeInsets.all(galleryPadding),
+            addAutomaticKeepAlives: false,
+            addRepaintBoundaries: true,
+            cacheExtent: extent * galleryVisibleRows,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: galleryColumns,
               mainAxisSpacing: galleryGap,
@@ -60,14 +100,11 @@ class IconGalleryScreen extends StatelessWidget {
             ),
             itemCount: galleryAssemblies.length,
             itemBuilder: (context, index) {
-              final pool = LayerAnimationScope.maybePool(context);
-              final appearance = materializeIconForGallery(
-                galleryAssemblies[index],
+              final appearance = _galleryAppearance(
+                index,
                 animationPool: pool,
-                shimmerDurationMsOverride:
-                    LayerAnimationScope.maybeShimmerDurationMsOverride(context),
-                shimmerPixelBlockSizePool:
-                    LayerAnimationScope.maybeShimmerPixelBlockSizePool(context),
+                shimmerDurationMsOverride: shimmerDurationMsOverride,
+                shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
               );
               return DecoratedBox(
                 decoration: BoxDecoration(
