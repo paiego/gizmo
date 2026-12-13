@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:gizmo_rules/gizmo_rules.dart' hide iconCenter;
@@ -155,10 +156,17 @@ class IconPainter extends CustomPainter {
   @visibleForTesting
   static ui.FragmentShader? get shimmerShader => _shimmerShader;
 
+  /// Impeller on iOS (simulator and device) can SIGSEGV when many paints share
+  /// one [ui.FragmentShader] whose uniforms mutate on the UI thread while the
+  /// raster thread builds pipeline hashes for runtime effects.
+  static bool get useRuntimeShimmerShader =>
+      !kIsWeb && defaultTargetPlatform != TargetPlatform.iOS;
+
   /// Loads [shimmer.frag] and a single app-wide [ui.FragmentShader] once.
   /// The shader is never disposed while the app runs so Impeller's raster
   /// thread cannot use a released runtime effect (iOS simulator segfault).
   static Future<void> preloadShimmerShader() {
+    if (!useRuntimeShimmerShader) return Future<void>.value();
     _shimmerLoad ??= ui.FragmentProgram.fromAsset('shaders/shimmer.frag')
         .then((program) {
           _shimmerProgram = program;
@@ -219,7 +227,8 @@ class IconPainter extends CustomPainter {
     );
     final motion =
         isShimmer ? LayerMotion.still : layerMotion(animation, elapsed);
-    final useShimmer = !shadow && isShimmer && _shimmerShader != null;
+    final useShimmer =
+        useRuntimeShimmerShader && !shadow && isShimmer && _shimmerShader != null;
     canvas.save();
     if (!isShimmer) {
       canvas.translate(motion.slide.dx, motion.slide.dy);

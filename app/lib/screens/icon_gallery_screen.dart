@@ -119,6 +119,7 @@ class _IconGalleryScreenState extends State<IconGalleryScreen> {
                     appearance: appearance,
                     size: iconSize,
                     palette: look.icons,
+                    animate: IconPainter.useRuntimeShimmerShader,
                   ),
                 ),
               );
