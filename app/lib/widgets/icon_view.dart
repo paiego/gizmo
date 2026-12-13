@@ -35,49 +35,6 @@ const MaskFilter _shadowBlur = MaskFilter.blur(BlurStyle.normal, 6);
 @visibleForTesting
 bool playIconLayerAnimation = true;
 
-/// Upper bound on idle [ui.FragmentShader] instances kept after gallery scroll.
-const int _maxPooledShimmerShaders = 64;
-
-/// Hands out one shimmer [ui.FragmentShader] per [IconView] and returns it only
-/// after Impeller's raster thread is done with the last frame that recorded it.
-class _ShimmerShaderPool {
-  static final List<ui.FragmentShader> _idle = [];
-
-  static ui.FragmentShader? acquire(ui.FragmentProgram? program) {
-    if (program == null) return null;
-    if (_idle.isNotEmpty) return _idle.removeLast();
-    return program.fragmentShader();
-  }
-
-  static void release(ui.FragmentShader shader) {
-    _deferAfterRaster(() {
-      if (_idle.length < _maxPooledShimmerShaders) {
-        _idle.add(shader);
-      } else {
-        shader.dispose();
-      }
-    });
-  }
-
-  @visibleForTesting
-  static void clearForTest() {
-    for (final shader in _idle) {
-      shader.dispose();
-    }
-    _idle.clear();
-  }
-}
-
-/// Waits two frames so work queued on `io.flutter.*.raster` can finish using a
-/// recorded runtime effect before its [ui.FragmentShader] is disposed or reused.
-void _deferAfterRaster(VoidCallback callback) {
-  SchedulerBinding.instance.addPostFrameCallback((_) {
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      callback();
-    });
-  });
-}
-
 /// One icon. The layer whose animation is not [IconLayerAnimationType.none]
 /// plays that motion. The other two layers stay still.
 class IconView extends StatefulWidget {
@@ -106,22 +63,13 @@ class _IconViewState extends State<IconView>
     with SingleTickerProviderStateMixin {
   Ticker? _ticker;
   Duration _elapsed = Duration.zero;
-  ui.FragmentShader? _shimmerShader;
 
   bool get _shouldAnimate => playIconLayerAnimation && widget.animate;
 
   @override
   void initState() {
     super.initState();
-    IconPainter.preloadShimmerShader().then((_) {
-      final shader = _ShimmerShaderPool.acquire(IconPainter.shimmerProgram);
-      if (!mounted) {
-        if (shader != null) _ShimmerShaderPool.release(shader);
-        return;
-      }
-      _shimmerShader ??= shader;
-      setState(() {});
-    });
+    IconPainter.preloadShimmerShader();
     if (!_shouldAnimate) return;
     _ticker = createTicker((elapsed) {
       setState(() => _elapsed = elapsed);
@@ -146,11 +94,6 @@ class _IconViewState extends State<IconView>
   @override
   void dispose() {
     _ticker?.dispose();
-    final shader = _shimmerShader;
-    _shimmerShader = null;
-    if (shader != null) {
-      _ShimmerShaderPool.release(shader);
-    }
     super.dispose();
   }
 
@@ -171,7 +114,6 @@ class _IconViewState extends State<IconView>
               LayerAnimationScope.maybeShimmerDurationMsOverride(context),
           shimmerPixelBlockSizePool:
               LayerAnimationScope.maybeShimmerPixelBlockSizePool(context),
-          shimmerShader: _shimmerShader,
         ),
         size: Size.square(widget.size),
       ),
@@ -188,7 +130,6 @@ class IconPainter extends CustomPainter {
     this.animationPool,
     this.shimmerDurationMsOverride,
     this.shimmerPixelBlockSizePool,
-    this.shimmerShader,
   });
 
   final Assembly assembly;
@@ -200,28 +141,40 @@ class IconPainter extends CustomPainter {
   final List<IconLayerAnimationType>? animationPool;
   final int? shimmerDurationMsOverride;
   final List<int>? shimmerPixelBlockSizePool;
-  final ui.FragmentShader? shimmerShader;
 
   @visibleForTesting
   static int paintCount = 0;
 
   static ui.FragmentProgram? _shimmerProgram;
+  static ui.FragmentShader? _shimmerShader;
   static Future<void>? _shimmerLoad;
 
   @visibleForTesting
   static ui.FragmentProgram? get shimmerProgram => _shimmerProgram;
 
-  /// Loads [shimmer.frag] once; safe to call from tests before pumping frames.
+  @visibleForTesting
+  static ui.FragmentShader? get shimmerShader => _shimmerShader;
+
+  /// Loads [shimmer.frag] and a single app-wide [ui.FragmentShader] once.
+  /// The shader is never disposed while the app runs so Impeller's raster
+  /// thread cannot use a released runtime effect (iOS simulator segfault).
   static Future<void> preloadShimmerShader() {
     _shimmerLoad ??= ui.FragmentProgram.fromAsset('shaders/shimmer.frag')
-        .then((program) => _shimmerProgram = program)
+        .then((program) {
+          _shimmerProgram = program;
+          _shimmerShader ??= program.fragmentShader();
+        })
         .catchError((Object _, StackTrace __) {});
     return _shimmerLoad!;
   }
 
   @visibleForTesting
-  static void clearShimmerShaderPoolForTest() =>
-      _ShimmerShaderPool.clearForTest();
+  static void clearShimmerShaderForTest() {
+    _shimmerShader?.dispose();
+    _shimmerShader = null;
+    _shimmerProgram = null;
+    _shimmerLoad = null;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -266,7 +219,7 @@ class IconPainter extends CustomPainter {
     );
     final motion =
         isShimmer ? LayerMotion.still : layerMotion(animation, elapsed);
-    final useShimmer = !shadow && isShimmer && shimmerShader != null;
+    final useShimmer = !shadow && isShimmer && _shimmerShader != null;
     canvas.save();
     if (!isShimmer) {
       canvas.translate(motion.slide.dx, motion.slide.dy);
@@ -315,7 +268,7 @@ class IconPainter extends CustomPainter {
     IconLayerAnimationDescriptor animation,
   ) {
     final bounds = shapePath(shape).getBounds();
-    final shader = shimmerShader!;
+    final shader = _shimmerShader!;
     final p = shape.animation.shimmer;
     final cycleT = _easedCycle(animation, elapsed);
     final time = cycleT * 2 * math.pi;

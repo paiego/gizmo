@@ -18,9 +18,11 @@ import 'screens/home_screen.dart';
 import 'screens/name_screen.dart';
 import 'screens/result_screen.dart';
 import 'theme.dart';
+import 'widgets/icon_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await IconPainter.preloadShimmerShader();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const GizmoApp());
