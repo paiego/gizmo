@@ -249,13 +249,19 @@ int resolveLookDurationMs({
 /// Slider values at 1 mean instant max (full span from level 1).
 const double _instantRampSlopeThreshold = 0.999;
 
+/// Do not evaluate `s / (1 - s)` when `1 - s` is at or below this.
+const double _rampDenominatorEpsilon = 1e-12;
+
 double _clampRampSlope(double rampSlope) {
   if (rampSlope.isNaN) return 0;
   return rampSlope.clamp(0.0, 1.0);
 }
 
-bool _isInstantRampSlope(double rampSlope) =>
-    _clampRampSlope(rampSlope) >= _instantRampSlopeThreshold;
+bool _isInstantRampSlope(double rampSlope) {
+  final s = _clampRampSlope(rampSlope);
+  if (s >= _instantRampSlopeThreshold) return true;
+  return (1 - s) <= _rampDenominatorEpsilon;
+}
 
 /// Raw ramp offset at [level]: `(level - 1) * g` with `g = s / (1 - s)`.
 double _linearRampRaw({
@@ -268,7 +274,9 @@ double _linearRampRaw({
   final s = _clampRampSlope(rampSlope);
   if (s <= 0 || level <= 1) return 0;
   if (_isInstantRampSlope(s)) return double.infinity;
-  final g = s / (1 - s);
+  final oneMinusS = 1 - s;
+  if (oneMinusS <= _rampDenominatorEpsilon) return double.infinity;
+  final g = s / oneMinusS;
   return (level - 1) * g;
 }
 

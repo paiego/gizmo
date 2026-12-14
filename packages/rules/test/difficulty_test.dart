@@ -413,6 +413,36 @@ void main() {
     );
   });
 
+  test('linear ramp slope at one avoids divide by zero', () {
+    const nearOne = 0.999999;
+    for (final slope in [1.0, nearOne]) {
+      final progress = decoySimilarityRampProgress(level: 10, rampSlope: slope);
+      expect(progress.isFinite, isTrue, reason: 'slope=$slope');
+      expect(progress.isNaN, isFalse, reason: 'slope=$slope');
+      expect(progress, 1, reason: 'slope=$slope');
+      expect(
+        decoyCountForAdvancedLevel(
+          level: 10,
+          minDecoys: 2,
+          maxDecoys: 7,
+          rampSlope: slope,
+        ),
+        7,
+        reason: 'slope=$slope',
+      );
+      expect(
+        lookDurationMsForAdvancedLevel(
+          level: 10,
+          minMs: 750,
+          maxMs: 3000,
+          rampSlope: slope,
+        ),
+        3000,
+        reason: 'slope=$slope',
+      );
+    }
+  });
+
   test('decoy similarity ramp progress edge cases', () {
     expect(decoySimilarityRampProgress(level: 1, rampSlope: 0), 0);
     expect(decoySimilarityRampProgress(level: 19, rampSlope: 0), 0);
