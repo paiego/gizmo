@@ -223,6 +223,49 @@ void main() {
     );
   });
 
+  test('faux shimmer block grid quantizes cells and respects time', () {
+    const params = ShimmerAnimationParams(
+      stopCount: 2,
+      stopColors: [0xFFFFFFFF, 0xFF888888, 0xFF444444, 0xFF000000],
+      pixelBlockSize: 3,
+      stepCount: 4,
+      coverageThreshold: 0,
+      saturationMixCap: 1,
+    );
+    const base = Color(0xFF336699);
+    const w = 30.0;
+    const h = 30.0;
+    final t0 = fauxShimmerColorAt(
+      params: params,
+      base: base,
+      localX: 0.5,
+      localY: 0.5,
+      width: w,
+      height: h,
+      timeRadians: 0,
+    );
+    final sameBlock = fauxShimmerColorAt(
+      params: params,
+      base: base,
+      localX: 2.0,
+      localY: 2.0,
+      width: w,
+      height: h,
+      timeRadians: 0,
+    );
+    final later = fauxShimmerColorAt(
+      params: params,
+      base: base,
+      localX: 0.5,
+      localY: 0.5,
+      width: w,
+      height: h,
+      timeRadians: math.pi,
+    );
+    expect(t0, sameBlock);
+    expect(later, isNot(equals(t0)));
+  });
+
   testWidgets('iOS faux shimmer survives huge stepCount without OOM', (
     tester,
   ) async {
