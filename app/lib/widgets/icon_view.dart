@@ -227,8 +227,9 @@ class IconPainter extends CustomPainter {
     );
     final motion =
         isShimmer ? LayerMotion.still : layerMotion(animation, elapsed);
-    final useShimmer =
+    final useFragmentShimmer =
         useRuntimeShimmerShader && !shadow && isShimmer && _shimmerShader != null;
+    final useFauxShimmer = !useRuntimeShimmerShader && !shadow && isShimmer;
     canvas.save();
     if (!isShimmer) {
       canvas.translate(motion.slide.dx, motion.slide.dy);
@@ -240,9 +241,11 @@ class IconPainter extends CustomPainter {
         : _drawnPath(shapePath(shape), motion.drawFraction!);
     final paint = shadow
         ? _shadowPaint(shape, scale, motion)
-        : useShimmer
+        : useFragmentShimmer
             ? _shimmerPaint(shape, scale, animation)
-            : _paint(shape, scale, motion);
+            : useFauxShimmer
+                ? _fauxShimmerPaint(shape, scale, animation)
+                : _paint(shape, scale, motion);
     canvas.drawPath(shadow ? path.shift(shadowShift) : path, paint);
     canvas.restore();
   }
@@ -269,6 +272,98 @@ class IconPainter extends CustomPainter {
       ..strokeWidth = _strokeWidth(shape, scale)
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
+  }
+
+  /// Impeller-safe shimmer: animated [LinearGradient] instead of [FragmentShader].
+  Paint _fauxShimmerPaint(
+    IconShape shape,
+    double scale,
+    IconLayerAnimationDescriptor animation,
+  ) {
+    final bounds = shapePath(shape).getBounds();
+    final p = shape.animation.shimmer;
+    final base = _ink(shape, LayerMotion.still);
+    final cycleT = _easedCycle(animation, elapsed);
+    final phase =
+        cycleT * 2 * math.pi + p.phaseOffsetScale * 2 * math.pi;
+
+    final ang = p.directionalBiasAngle * 2 * math.pi;
+    final bx = math.cos(ang) * p.directionalBiasWeight;
+    final by = math.sin(ang) * p.directionalBiasWeight + 1.0;
+    final invLen = 1.0 / math.sqrt(bx * bx + by * by);
+    final ux = bx * invLen;
+    final uy = by * invLen;
+
+    final bandSteps = math.max(p.stepCount + 2, 4);
+    final colors = <Color>[];
+    final stops = <double>[];
+    for (var i = 0; i <= bandSteps; i++) {
+      final t = i / bandSteps;
+      final along = t * (p.stepCount + 2);
+      final wave = math.sin(along + phase);
+      final band = 0.5 + 0.5 * wave;
+      colors.add(_fauxShimmerColor(base, p, band));
+      stops.add(t);
+    }
+
+    final rect = bounds.isEmpty ? const Rect.fromLTWH(0, 0, 100, 100) : bounds;
+    final pad = rect.longestSide * 0.75;
+    final shaderRect = rect.inflate(pad);
+    final slide = 2 * ((cycleT + p.phaseOffsetScale) % 1.0) - 1;
+
+    final gradient = LinearGradient(
+      begin: Alignment(ux, uy),
+      end: Alignment(-ux, -uy),
+      colors: colors,
+      stops: stops,
+      transform: _SlideGradientTransform(slide * 1.25, ux, uy),
+    );
+
+    final paint = Paint()
+      ..isAntiAlias = true
+      ..shader = gradient.createShader(shaderRect);
+    if (shape.paint == IconPaint.fill && LayerMotion.still.drawFraction == null) {
+      paint.style = PaintingStyle.fill;
+      return paint;
+    }
+    return paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _strokeWidth(shape, scale)
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+  }
+
+  Color _fauxShimmerColor(Color base, ShimmerAnimationParams params, double band) {
+    final n = (params.stopCount.abs() + 1).toDouble().clamp(1.0, 4.0);
+    final idx = band.clamp(0.0, 1.0) * n;
+    var i0 = idx.floor().clamp(0, ShimmerAnimationParams.shimmerStopSlotCount - 1);
+    var i1 = (i0 + 1).clamp(0, ShimmerAnimationParams.shimmerStopSlotCount - 1);
+    var f = idx - i0;
+    if (params.stepVsBlend) {
+      f = f >= 0.5 ? 1.0 : 0.0;
+    } else {
+      f = math.pow(f, 1.0 / math.max(params.blendSharpness, 0.0001)).toDouble();
+    }
+    final c0 = Color(params.stopColors[i0] & 0xFFFFFFFF);
+    final c1 = Color(params.stopColors[i1] & 0xFFFFFFFF);
+    final stopMix = Color.lerp(c0, c1, f)!;
+    final lum = stopMix.r * 0.299 + stopMix.g * 0.587 + stopMix.b * 0.114;
+    final gray = Color.fromARGB(255, (lum * 255).round(), (lum * 255).round(), (lum * 255).round());
+    var tinted = Color.lerp(base, gray, params.saturationMixCap.clamp(0.0, 1.0))!;
+    var lit = Color.lerp(
+      tinted,
+      const Color(0xFFFFFFFF),
+      (params.whitenMixCap * band).clamp(0.0, 1.0),
+    )!;
+    final bright = 1.0 + params.brightnessSwingAmplitude * (band - 0.5);
+    lit = lit.withValues(
+      alpha: lit.a,
+      red: (lit.r * bright).clamp(0.0, 1.0),
+      green: (lit.g * bright).clamp(0.0, 1.0),
+      blue: (lit.b * bright).clamp(0.0, 1.0),
+    );
+    final cover = band >= params.coverageThreshold ? 1.0 : 0.65;
+    return lit.withValues(alpha: base.a * cover);
   }
 
   Paint _shimmerPaint(
@@ -517,6 +612,24 @@ class LayerMotion {
       whiten: whiten ?? this.whiten,
       blurSigma: blurSigma ?? this.blurSigma,
       drawFraction: drawFraction ?? this.drawFraction,
+    );
+  }
+}
+
+/// Slides a linear gradient along its axis (Impeller faux shimmer).
+class _SlideGradientTransform extends GradientTransform {
+  const _SlideGradientTransform(this.shift, this.ux, this.uy);
+
+  final double shift;
+  final double ux;
+  final double uy;
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    return Matrix4.translationValues(
+      shift * ux * bounds.width,
+      shift * uy * bounds.height,
+      0,
     );
   }
 }
