@@ -294,16 +294,19 @@ class IconPainter extends CustomPainter {
     final ux = bx * invLen;
     final uy = by * invLen;
 
-    final bandSteps = math.max(p.stepCount + 2, 4);
-    final colors = <Color>[];
-    final stops = <double>[];
+    // [ShimmerAnimationParams.stepCount] is wave frequency (see shimmer.frag),
+    // not a stop count. A bounded loop keeps iOS faux shimmer from hanging.
+    const bandSteps = 32;
+    final colors = List<Color>.filled(bandSteps + 1, base);
+    final stops = List<double>.filled(bandSteps + 1, 0);
+    final freq = p.stepCount + 2;
     for (var i = 0; i <= bandSteps; i++) {
       final t = i / bandSteps;
-      final along = t * (p.stepCount + 2);
+      final along = t * freq;
       final wave = math.sin(along + phase);
       final band = 0.5 + 0.5 * wave;
-      colors.add(_fauxShimmerColor(base, p, band));
-      stops.add(t);
+      colors[i] = _fauxShimmerColor(base, p, band);
+      stops[i] = t;
     }
 
     final rect = bounds.isEmpty ? const Rect.fromLTWH(0, 0, 100, 100) : bounds;

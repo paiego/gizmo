@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gizmo/widgets/icon_shapes.dart';
@@ -220,6 +221,58 @@ void main() {
       samePicture(original, original.copyWith(pulse: PulseId.rim)),
       isFalse,
     );
+  });
+
+  testWidgets('iOS faux shimmer survives huge stepCount without OOM', (
+    tester,
+  ) async {
+    IconPainter.paintCount = 0;
+    final priorPlatform = debugDefaultTargetPlatformOverride;
+    final priorAnimate = playIconLayerAnimation;
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    playIconLayerAnimation = false;
+    addTearDown(() => playIconLayerAnimation = priorAnimate);
+    const assembly = Assembly(
+      body: BodyId.disc,
+      top: TopId.knob,
+      side: SideId.tab,
+      hole: HoleId.round,
+      color: ColorId.blue,
+      pulse: PulseId.none,
+    );
+    final geometry = materializeIcon(assembly);
+    final shimmerLayer = geometry.layers[1].copyWith(
+      animation: const IconLayerAnimationDescriptor(
+        type: IconLayerAnimationType.shimmer,
+        durationMs: 800,
+        easing: IconLayerAnimationEasing.linear,
+        shimmer: ShimmerAnimationParams(
+          stopCount: 2,
+          stopColors: [0xFFFFFFFF, 0xFF888888, 0xFF444444, 0xFF000000],
+          stepCount: 0x7FFFFFFF,
+        ),
+      ),
+    );
+    final appearance = IconSnapshot([
+      geometry.layers[0],
+      shimmerLayer,
+      geometry.layers[2],
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: IconView(
+            assembly: assembly,
+            appearance: appearance,
+            size: 120,
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(IconPainter.paintCount, greaterThan(0));
+    await tester.pump(const Duration(milliseconds: 100));
+    debugDefaultTargetPlatformOverride = priorPlatform;
   });
 
   testWidgets('icons paint on the board', (tester) async {
