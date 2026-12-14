@@ -287,6 +287,15 @@ void main() {
         maxMs: 3000,
         rampSlope: 0.5,
       ),
+      768,
+    );
+    expect(
+      lookDurationMsForAdvancedLevel(
+        level: 2251,
+        minMs: 750,
+        maxMs: 3000,
+        rampSlope: 0.5,
+      ),
       3000,
     );
     expect(
@@ -350,6 +359,15 @@ void main() {
         maxDecoys: 7,
         rampSlope: 0,
       ),
+      2,
+    );
+    expect(
+      decoyCountForAdvancedLevel(
+        level: 6,
+        minDecoys: 2,
+        maxDecoys: 7,
+        rampSlope: 0.5,
+      ),
       7,
     );
     expect(
@@ -381,7 +399,7 @@ void main() {
         maxDecoys: 10,
         decoyCountRampSlope: 0,
       ),
-      7,
+      3,
     );
     expect(
       resolveChoiceCountForLevel(
@@ -397,13 +415,17 @@ void main() {
 
   test('decoy similarity ramp progress edge cases', () {
     expect(decoySimilarityRampProgress(level: 1, rampSlope: 0), 0);
-    expect(decoySimilarityRampProgress(level: 19, rampSlope: 0), 1);
-    expect(decoySimilarityRampProgress(level: 10, rampSlope: 0), closeTo(0.5, 0.01));
+    expect(decoySimilarityRampProgress(level: 19, rampSlope: 0), 0);
+    expect(decoySimilarityRampProgress(level: 10, rampSlope: 0), 0);
     expect(decoySimilarityRampProgress(level: 1, rampSlope: 1), 1);
     expect(decoySimilarityRampProgress(level: 5, rampSlope: 1), 1);
-    final mid = decoySimilarityRampProgress(level: 10, rampSlope: 0.5);
-    expect(mid, greaterThan(0));
-    expect(mid, lessThan(1));
+    expect(decoySimilarityRampProgress(level: 2, rampSlope: 0.5), 1);
+    expect(
+      decoySimilarityRampProgress(level: 10, rampSlope: 0.5),
+      1,
+    );
+    final mid = decoySimilarityRampProgress(level: 3, rampSlope: 0.25);
+    expect(mid, closeTo(2 / 3, 0.001));
     expect(
       activeDecoySimilarityForLevel(
         level: 1,

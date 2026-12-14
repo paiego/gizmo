@@ -119,8 +119,8 @@ int _clampAdvancedDecoyCount(int count) {
 
 /// Decoy count at [level] for advanced rounds (original not included).
 ///
-/// Uses [decoySimilarityRampProgress] with [rampSlope]: `t` is normalized level
-/// progress 0..1, then `decoys = round(min + (max - min) * f(t, slope))`.
+/// Slider [rampSlope] is `s` in 0..1. With growth `g = s / (1 - s)` and
+/// `raw = (level - 1) * g`, `extra = min(floor(raw), max - min)` decoys.
 int decoyCountForAdvancedLevel({
   required int level,
   required int minDecoys,
@@ -132,12 +132,11 @@ int decoyCountForAdvancedLevel({
     throw ArgumentError.value(level, 'level', 'Level starts at 1.');
   }
   final (lo, hi) = _normalizedAdvancedDecoyBounds(minDecoys, maxDecoys);
-  final progress = decoySimilarityRampProgress(
-    level: level,
-    rampSlope: rampSlope,
-    maxLevel: maxLevel,
-  );
-  return (lo + (hi - lo) * progress).round();
+  if (_isInstantRampSlope(rampSlope)) return hi;
+  if (_clampRampSlope(rampSlope) <= 0) return lo;
+  final raw = _linearRampRaw(level: level, rampSlope: rampSlope);
+  final extra = min(raw.floor(), hi - lo);
+  return lo + extra;
 }
 
 /// Board choice count: stepped [choiceCountForLevel] in basic play; ramped decoys
@@ -207,7 +206,7 @@ int basicLookDurationMs(
 
 /// Look duration (ms) at [level] for advanced rounds; ramps min → max by level.
 ///
-/// Uses [decoySimilarityRampProgress]: `ms = round(min + (max - min) * f(t))`.
+/// Same linear slope model as decoy count; span is `max - min` milliseconds.
 int lookDurationMsForAdvancedLevel({
   required int level,
   required int minMs,
@@ -222,6 +221,7 @@ int lookDurationMsForAdvancedLevel({
   final progress = decoySimilarityRampProgress(
     level: level,
     rampSlope: rampSlope,
+    span: (hi - lo).toDouble(),
     maxLevel: maxLevel,
   );
   return (lo + (hi - lo) * progress).round();
@@ -246,17 +246,41 @@ int resolveLookDurationMs({
   );
 }
 
-/// Slider values at 1 mean instant max (infinite ramp slope).
+/// Slider values at 1 mean instant max (full span from level 1).
 const double _instantRampSlopeThreshold = 0.999;
 
-/// Fraction of the start→max span applied at [level] when ramping (0..1).
+double _clampRampSlope(double rampSlope) {
+  if (rampSlope.isNaN) return 0;
+  return rampSlope.clamp(0.0, 1.0);
+}
+
+bool _isInstantRampSlope(double rampSlope) =>
+    _clampRampSlope(rampSlope) >= _instantRampSlopeThreshold;
+
+/// Raw ramp offset at [level]: `(level - 1) * g` with `g = s / (1 - s)`.
+double _linearRampRaw({
+  required int level,
+  required double rampSlope,
+}) {
+  if (level < 1) {
+    throw ArgumentError.value(level, 'level', 'Level starts at 1.');
+  }
+  final s = _clampRampSlope(rampSlope);
+  if (s <= 0 || level <= 1) return 0;
+  if (_isInstantRampSlope(s)) return double.infinity;
+  final g = s / (1 - s);
+  return (level - 1) * g;
+}
+
+/// Fraction of a start→max span applied at [level] when ramping (0..1).
 ///
-/// [rampSlope] is 0..1 from the profile UI. 0 ramps linearly by level. 1 jumps
-/// to max on the first level. Values in between use an exponential curve across
-/// levels up to [maxLevel].
+/// Slider [rampSlope] is `s` in 0..1: `s = 0` stays at start, `s = 1` is
+/// instant max, and `s = 0.5` adds one [span] unit per level via
+/// `progress = min(1, raw / span)`.
 double decoySimilarityRampProgress({
   required int level,
   required double rampSlope,
+  double span = 1,
   int maxLevel = decoySimilarityRampMaxLevel,
 }) {
   if (level < 1) {
@@ -265,19 +289,12 @@ double decoySimilarityRampProgress({
   if (maxLevel < 1) {
     throw ArgumentError.value(maxLevel, 'maxLevel', 'maxLevel starts at 1.');
   }
-  final slope = _clampSimilarity(rampSlope);
-  if (slope <= 0) {
-    if (level >= maxLevel || maxLevel == 1) return 1;
-    return ((level - 1) / (maxLevel - 1)).clamp(0.0, 1.0);
-  }
-  if (slope >= _instantRampSlopeThreshold) return 1;
-  if (level >= maxLevel || maxLevel == 1) return 1;
-  final t = (level - 1) / (maxLevel - 1);
-  if (t <= 0) return 0;
-  final k = 0.25 + slope * 15;
-  final scaled = exp(k * t) - 1;
-  final full = exp(k) - 1;
-  return (scaled / full).clamp(0.0, 1.0);
+  final s = _clampRampSlope(rampSlope);
+  if (_isInstantRampSlope(s)) return 1;
+  if (s <= 0) return 0;
+  if (span <= 0) return 0;
+  final raw = _linearRampRaw(level: level, rampSlope: s);
+  return min(1.0, raw / span);
 }
 
 /// Active decoy similarity for a round at [level].
