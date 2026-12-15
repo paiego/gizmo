@@ -22,6 +22,8 @@ void main() {
         for (final layer in snapshot.layers) {
           if (!layer.animation.isAnimated) {
             expect(layer.animation, IconLayerAnimationDescriptor.none);
+          } else if (layer.animation.type == IconLayerAnimationType.r2) {
+            expect(layer.animation.durationMs, r2TwinklePeriodMs);
           } else {
             expect(layer.animation.durationMs, inInclusiveRange(400, 2000));
           }
@@ -113,7 +115,7 @@ void main() {
         contains(IconLayerAnimationType.r2),
       );
       expect(animatedIconLayerAnimationTypes.length, 14);
-      expect(layerAnimationUsesElapsedTime(IconLayerAnimationType.r2), isFalse);
+      expect(layerAnimationUsesElapsedTime(IconLayerAnimationType.r2), isTrue);
       expect(layerAnimationUsesElapsedTime(IconLayerAnimationType.pulse), isTrue);
       expect(layerAnimationsEnabledForUser(const []), isFalse);
       expect(layerAnimationsEnabledForUser(null), isTrue);

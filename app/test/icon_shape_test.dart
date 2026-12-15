@@ -521,6 +521,55 @@ void main() {
     });
   }
 
+  testWidgets('enabled r2 twinkle runs layer animation ticker', (tester) async {
+    final priorAnimate = playIconLayerAnimation;
+    playIconLayerAnimation = true;
+    addTearDown(() => playIconLayerAnimation = priorAnimate);
+    const assembly = Assembly(
+      body: BodyId.disc,
+      top: TopId.knob,
+      side: SideId.tab,
+      hole: HoleId.round,
+      color: ColorId.blue,
+      pulse: PulseId.none,
+    );
+    final appearance = _iconAppearanceWithTypeOn(1, IconLayerAnimationType.r2);
+    final store = LayerAnimationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayerAnimationScope(
+          materializePool: [IconLayerAnimationType.r2],
+          layerAnimations: store,
+          shimmerDurationMsOverride: null,
+          shimmerPixelBlockSizePool: shimmerPixelBlockSizeOptions,
+          onMaterializePool: (_) {},
+          onShimmerDurationMs: (_) {},
+          onShimmerPixelBlockSizePool: (_) {},
+          child: Scaffold(
+            body: IconView(
+              assembly: assembly,
+              appearance: appearance,
+              size: 96,
+              animate: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 1);
+    expect(
+      iconSnapshotHasPaintAnimation(
+        appearance,
+        enabledPool: [IconLayerAnimationType.r2],
+      ),
+      isTrue,
+    );
+    expect(IconPainter.paintsWithElapsedMotion(_painter(tester, 0)), isTrue);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(_painter(tester, 0).elapsed, const Duration(milliseconds: 400));
+  });
+
   testWidgets('disabled pulse in scope stops layer motion ticker', (
     tester,
   ) async {
@@ -837,7 +886,8 @@ IconSnapshot _iconAppearanceWithTypeOn(
   final base = materializeIcon(assembly);
   final animated = IconLayerAnimationDescriptor(
     type: type,
-    durationMs: 800,
+    durationMs:
+        type == IconLayerAnimationType.r2 ? r2TwinklePeriodMs : 800,
     easing: IconLayerAnimationEasing.linear,
     shimmer: type == IconLayerAnimationType.shimmer
         ? const ShimmerAnimationParams(
