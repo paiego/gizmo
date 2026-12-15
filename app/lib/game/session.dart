@@ -31,6 +31,9 @@ class GameSession {
     this.advancedLookDurationMinMs = advancedLookDurationMinMsDefault,
     this.advancedLookDurationMaxMs = advancedLookDurationMaxMsDefault,
     this.advancedLookDurationRampSlope = advancedLookDurationRampSlopeDefault,
+    this.advancedIconLayersMin = advancedIconLayersMinDefault,
+    this.advancedIconLayersMax = advancedIconLayersMaxDefault,
+    this.advancedIconLayersRampSlope = advancedIconLayersRampSlopeDefault,
     List<IconLayerAnimationType>? materializeAnimationPool,
   })  : _random = random ?? Random(),
         materializeAnimationPool =
@@ -54,6 +57,9 @@ class GameSession {
   int advancedLookDurationMinMs;
   int advancedLookDurationMaxMs;
   double advancedLookDurationRampSlope;
+  int advancedIconLayersMin;
+  int advancedIconLayersMax;
+  double advancedIconLayersRampSlope;
 
   /// Updates difficulty fields from profile without resetting score or level.
   void applyPlaySettings({
@@ -67,6 +73,9 @@ class GameSession {
     required int advancedLookDurationMinMs,
     required int advancedLookDurationMaxMs,
     required double advancedLookDurationRampSlope,
+    required int advancedIconLayersMin,
+    required int advancedIconLayersMax,
+    required double advancedIconLayersRampSlope,
   }) {
     this.decoySimilarity = decoySimilarity;
     this.decoySimilarityMax = decoySimilarityMax;
@@ -78,6 +87,9 @@ class GameSession {
     this.advancedLookDurationMinMs = advancedLookDurationMinMs;
     this.advancedLookDurationMaxMs = advancedLookDurationMaxMs;
     this.advancedLookDurationRampSlope = advancedLookDurationRampSlope;
+    this.advancedIconLayersMin = advancedIconLayersMin;
+    this.advancedIconLayersMax = advancedIconLayersMax;
+    this.advancedIconLayersRampSlope = advancedIconLayersRampSlope;
   }
 
   /// Layer animation types [buildRound] may assign when materializing icons.
@@ -103,6 +115,9 @@ class GameSession {
         advancedDecoysMin: advancedDecoysMin,
         advancedDecoysMax: advancedDecoysMax,
         advancedDecoysRampSlope: advancedDecoysRampSlope,
+        advancedIconLayersMin: advancedIconLayersMin,
+        advancedIconLayersMax: advancedIconLayersMax,
+        advancedIconLayersRampSlope: advancedIconLayersRampSlope,
         animationPool: materializeAnimationPool,
       );
       if (_decoysDiffer(round)) return round;
@@ -125,7 +140,11 @@ class GameSession {
   bool _decoysDiffer(BuiltRound round) {
     for (final choice in round.choices) {
       if (choice.appearance == round.baseline) continue;
-      if (samePictureSnapshots(choice.appearance, round.baseline)) {
+      if (samePictureSnapshots(
+        choice.appearance,
+        round.baseline,
+        visibleLayerCount: round.visibleLayerCount,
+      )) {
         return false;
       }
     }

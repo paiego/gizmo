@@ -413,6 +413,106 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   : null,
             ),
             const SizedBox(height: 16),
+            Text('Advanced icon layers', style: TextStyle(color: look.ink)),
+            const SizedBox(height: 4),
+            Text(
+              'When level-based proximity is on, each icon shows between min and '
+              'max painted layers by level (back layer first, same curve as decoys).',
+              style: TextStyle(color: look.muted),
+            ),
+            const SizedBox(height: 8),
+            Text('Min layers', style: TextStyle(color: look.muted)),
+            Text(
+              '${_account.advancedIconLayersMin}',
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-icon-layers-min'),
+              value: _account.advancedIconLayersMin
+                  .toDouble()
+                  .clamp(
+                    advancedIconLayersSliderMin.toDouble(),
+                    advancedIconLayersSliderMax.toDouble(),
+                  ),
+              min: advancedIconLayersSliderMin.toDouble(),
+              max: advancedIconLayersSliderMax.toDouble(),
+              divisions: advancedIconLayersSliderMax - advancedIconLayersSliderMin,
+              activeColor: look.ink,
+              label: '${_account.advancedIconLayersMin}',
+              onChanged: _account.levelBasedProximity
+                  ? (value) {
+                      final next = value.round();
+                      _apply(
+                        _account.copyWith(
+                          advancedIconLayersMin: next,
+                          advancedIconLayersMax:
+                              next > _account.advancedIconLayersMax
+                                  ? next
+                                  : _account.advancedIconLayersMax,
+                        ),
+                      );
+                    }
+                  : null,
+            ),
+            Text('Max layers', style: TextStyle(color: look.muted)),
+            Text(
+              '${_account.advancedIconLayersMax}',
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-icon-layers-max'),
+              value: _account.advancedIconLayersMax
+                  .toDouble()
+                  .clamp(
+                    advancedIconLayersSliderMin.toDouble(),
+                    advancedIconLayersSliderMax.toDouble(),
+                  ),
+              min: advancedIconLayersSliderMin.toDouble(),
+              max: advancedIconLayersSliderMax.toDouble(),
+              divisions: advancedIconLayersSliderMax - advancedIconLayersSliderMin,
+              activeColor: look.ink,
+              label: '${_account.advancedIconLayersMax}',
+              onChanged: _account.levelBasedProximity
+                  ? (value) {
+                      final next = value.round();
+                      _apply(
+                        _account.copyWith(
+                          advancedIconLayersMax: next,
+                          advancedIconLayersMin:
+                              next < _account.advancedIconLayersMin
+                                  ? next
+                                  : _account.advancedIconLayersMin,
+                        ),
+                      );
+                    }
+                  : null,
+            ),
+            Text('Layer count slope', style: TextStyle(color: look.muted)),
+            Text(
+              _rampSlopeLabel(_account.advancedIconLayersRampSlope),
+              style: TextStyle(
+                color: _account.levelBasedProximity ? look.ink : look.muted,
+              ),
+            ),
+            Slider(
+              key: const ValueKey('advanced-icon-layers-ramp-slope'),
+              value: _account.advancedIconLayersRampSlope
+                  .clamp(0.0, 1.0)
+                  .toDouble(),
+              min: 0,
+              max: 1,
+              activeColor: look.ink,
+              onChanged: _account.levelBasedProximity
+                  ? (value) => _apply(
+                        _account.copyWith(advancedIconLayersRampSlope: value),
+                      )
+                  : null,
+            ),
+            const SizedBox(height: 16),
             Text('Original look time', style: TextStyle(color: look.ink)),
             const SizedBox(height: 4),
             Text(

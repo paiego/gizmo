@@ -67,6 +67,9 @@ class PlayScreen extends StatefulWidget {
     this.advancedLookDurationMinMs = advancedLookDurationMinMsDefault,
     this.advancedLookDurationMaxMs = advancedLookDurationMaxMsDefault,
     this.advancedLookDurationRampSlope = advancedLookDurationRampSlopeDefault,
+    this.advancedIconLayersMin = advancedIconLayersMinDefault,
+    this.advancedIconLayersMax = advancedIconLayersMaxDefault,
+    this.advancedIconLayersRampSlope = advancedIconLayersRampSlopeDefault,
     this.materializeAnimationPool,
   });
 
@@ -85,6 +88,9 @@ class PlayScreen extends StatefulWidget {
   final int advancedLookDurationMinMs;
   final int advancedLookDurationMaxMs;
   final double advancedLookDurationRampSlope;
+  final int advancedIconLayersMin;
+  final int advancedIconLayersMax;
+  final double advancedIconLayersRampSlope;
   final List<IconLayerAnimationType>? materializeAnimationPool;
 
   /// Firebase user id this run is allowed to score. Null on the online path
@@ -136,6 +142,9 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
           advancedLookDurationMinMs: widget.advancedLookDurationMinMs,
           advancedLookDurationMaxMs: widget.advancedLookDurationMaxMs,
           advancedLookDurationRampSlope: widget.advancedLookDurationRampSlope,
+          advancedIconLayersMin: widget.advancedIconLayersMin,
+          advancedIconLayersMax: widget.advancedIconLayersMax,
+          advancedIconLayersRampSlope: widget.advancedIconLayersRampSlope,
           materializeAnimationPool: widget.materializeAnimationPool,
         );
     _syncedPlaySettings = _playSettingsSnapshot();
@@ -179,6 +188,9 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
       advancedLookDurationMinMs: account.advancedLookDurationMinMs,
       advancedLookDurationMaxMs: account.advancedLookDurationMaxMs,
       advancedLookDurationRampSlope: account.advancedLookDurationRampSlope,
+      advancedIconLayersMin: account.advancedIconLayersMin,
+      advancedIconLayersMax: account.advancedIconLayersMax,
+      advancedIconLayersRampSlope: account.advancedIconLayersRampSlope,
     );
   }
 
@@ -194,6 +206,9 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
       advancedLookDurationMinMs: _session.advancedLookDurationMinMs,
       advancedLookDurationMaxMs: _session.advancedLookDurationMaxMs,
       advancedLookDurationRampSlope: _session.advancedLookDurationRampSlope,
+      advancedIconLayersMin: _session.advancedIconLayersMin,
+      advancedIconLayersMax: _session.advancedIconLayersMax,
+      advancedIconLayersRampSlope: _session.advancedIconLayersRampSlope,
     );
   }
 
@@ -346,6 +361,9 @@ class _PlayScreenState extends State<PlayScreen> with TickerProviderStateMixin {
             advancedLookDurationMinMs: settings.advancedLookDurationMinMs,
             advancedLookDurationMaxMs: settings.advancedLookDurationMaxMs,
             advancedLookDurationRampSlope: settings.advancedLookDurationRampSlope,
+            advancedIconLayersMin: settings.advancedIconLayersMin,
+            advancedIconLayersMax: settings.advancedIconLayersMax,
+            advancedIconLayersRampSlope: settings.advancedIconLayersRampSlope,
             userId: widget.userId,
             localOnly: widget.localOnly,
             scores: widget.scores,
@@ -574,6 +592,7 @@ class _Board extends StatelessWidget {
                   child: IconView(
                     assembly: round.original,
                     appearance: round.baseline,
+                    visibleLayerCount: round.visibleLayerCount,
                     size: size,
                   ),
                 ),
@@ -713,6 +732,7 @@ class _Board extends StatelessWidget {
     Widget icon = _Choice(
       key: ValueKey(index),
       choice: round.choices[index],
+      visibleLayerCount: round.visibleLayerCount,
       size: shown,
       mark: mark,
       onTap: phase == _Phase.choose ? () => onTap(index) : null,
@@ -1070,12 +1090,14 @@ class _Choice extends StatelessWidget {
   const _Choice({
     super.key,
     required this.choice,
+    required this.visibleLayerCount,
     required this.size,
     required this.mark,
     required this.onTap,
   });
 
   final RoundChoice choice;
+  final int visibleLayerCount;
   final double size;
   final double mark;
   final VoidCallback? onTap;
@@ -1093,6 +1115,7 @@ class _Choice extends StatelessWidget {
           IconView(
             assembly: choice.assembly,
             appearance: choice.appearance,
+            visibleLayerCount: visibleLayerCount,
             size: size,
           ),
           SizedBox.square(

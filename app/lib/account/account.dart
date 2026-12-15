@@ -24,6 +24,9 @@ class GizmoAccount {
     this.advancedLookDurationMinMs = advancedLookDurationMinMsDefault,
     this.advancedLookDurationMaxMs = advancedLookDurationMaxMsDefault,
     this.advancedLookDurationRampSlope = advancedLookDurationRampSlopeDefault,
+    this.advancedIconLayersMin = advancedIconLayersMinDefault,
+    this.advancedIconLayersMax = advancedIconLayersMaxDefault,
+    this.advancedIconLayersRampSlope = advancedIconLayersRampSlopeDefault,
   });
 
   static const defaultPictureId = 'disc';
@@ -77,6 +80,15 @@ class GizmoAccount {
   /// Ramp steepness for look duration (same curve as decoy count).
   final double advancedLookDurationRampSlope;
 
+  /// Min painted layers per icon when [levelBasedProximity] is on (level 1).
+  final int advancedIconLayersMin;
+
+  /// Max painted layers at high levels when [levelBasedProximity] is on.
+  final int advancedIconLayersMax;
+
+  /// Ramp steepness 0..1 for icon layer count (same curve as decoy count).
+  final double advancedIconLayersRampSlope;
+
   bool get signedIn => firebaseId != null && firebaseId!.isNotEmpty;
 
   /// Firebase id when signed in; otherwise the saved guest id for local scores.
@@ -99,7 +111,10 @@ class GizmoAccount {
         a.advancedDecoysRampSlope == b.advancedDecoysRampSlope &&
         a.advancedLookDurationMinMs == b.advancedLookDurationMinMs &&
         a.advancedLookDurationMaxMs == b.advancedLookDurationMaxMs &&
-        a.advancedLookDurationRampSlope == b.advancedLookDurationRampSlope;
+        a.advancedLookDurationRampSlope == b.advancedLookDurationRampSlope &&
+        a.advancedIconLayersMin == b.advancedIconLayersMin &&
+        a.advancedIconLayersMax == b.advancedIconLayersMax &&
+        a.advancedIconLayersRampSlope == b.advancedIconLayersRampSlope;
   }
 
   GizmoAccount copyWith({
@@ -124,6 +139,9 @@ class GizmoAccount {
     int? advancedLookDurationMinMs,
     int? advancedLookDurationMaxMs,
     double? advancedLookDurationRampSlope,
+    int? advancedIconLayersMin,
+    int? advancedIconLayersMax,
+    double? advancedIconLayersRampSlope,
   }) {
     return GizmoAccount(
       firebaseId: clearFirebaseId ? null : (firebaseId ?? this.firebaseId),
@@ -149,6 +167,10 @@ class GizmoAccount {
           advancedLookDurationMaxMs ?? this.advancedLookDurationMaxMs,
       advancedLookDurationRampSlope: advancedLookDurationRampSlope ??
           this.advancedLookDurationRampSlope,
+      advancedIconLayersMin: advancedIconLayersMin ?? this.advancedIconLayersMin,
+      advancedIconLayersMax: advancedIconLayersMax ?? this.advancedIconLayersMax,
+      advancedIconLayersRampSlope: advancedIconLayersRampSlope ??
+          this.advancedIconLayersRampSlope,
     );
   }
 }

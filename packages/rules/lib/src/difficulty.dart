@@ -110,6 +110,66 @@ int _clampAdvancedDecoyCount(int count) {
   return count.clamp(advancedDecoysSliderMin, advancedDecoysSliderMax);
 }
 
+/// Default icon layer counts for advanced (level-based proximity) rounds.
+const int advancedIconLayersMinDefault = 1;
+const int advancedIconLayersMaxDefault = 3;
+const int advancedIconLayersSliderMin = 1;
+const int advancedIconLayersSliderMax = 3;
+const double advancedIconLayersRampSlopeDefault = 0.5;
+
+int _clampAdvancedIconLayerCount(int count) {
+  return count.clamp(advancedIconLayersSliderMin, advancedIconLayersSliderMax);
+}
+
+(int, int) _normalizedAdvancedIconLayerBounds(int minLayers, int maxLayers) {
+  final a = _clampAdvancedIconLayerCount(minLayers);
+  final b = _clampAdvancedIconLayerCount(maxLayers);
+  if (a <= b) return (a, b);
+  return (b, a);
+}
+
+/// Painted layer count at [level] for advanced rounds.
+///
+/// Slider [rampSlope] is `s` in 0..1. With growth `g = s / (1 - s)` and
+/// `raw = (level - 1) * g`, `extra = min(floor(raw), max - min)` layers.
+int iconLayerCountForAdvancedLevel({
+  required int level,
+  required int minLayers,
+  required int maxLayers,
+  required double rampSlope,
+  int maxLevel = decoySimilarityRampMaxLevel,
+}) {
+  if (level < 1) {
+    throw ArgumentError.value(level, 'level', 'Level starts at 1.');
+  }
+  final (lo, hi) = _normalizedAdvancedIconLayerBounds(minLayers, maxLayers);
+  if (_isInstantRampSlope(rampSlope)) return hi;
+  if (_clampRampSlope(rampSlope) <= 0) return lo;
+  final raw = _linearRampRaw(level: level, rampSlope: rampSlope);
+  final extra = min(raw.floor(), hi - lo);
+  return lo + extra;
+}
+
+/// Layers painted per icon: always [iconMaterializedLayerCount] in basic play;
+/// ramped between min and max when [levelBasedProximity] is true.
+int resolveIconLayerCountForLevel({
+  required int level,
+  required bool levelBasedProximity,
+  int minLayers = advancedIconLayersMinDefault,
+  int maxLayers = advancedIconLayersMaxDefault,
+  double iconLayerCountRampSlope = advancedIconLayersRampSlopeDefault,
+  int maxLevel = decoySimilarityRampMaxLevel,
+}) {
+  if (!levelBasedProximity) return iconMaterializedLayerCount;
+  return iconLayerCountForAdvancedLevel(
+    level: level,
+    minLayers: minLayers,
+    maxLayers: maxLayers,
+    rampSlope: iconLayerCountRampSlope,
+    maxLevel: maxLevel,
+  );
+}
+
 (int, int) _normalizedAdvancedDecoyBounds(int minDecoys, int maxDecoys) {
   final a = _clampAdvancedDecoyCount(minDecoys);
   final b = _clampAdvancedDecoyCount(maxDecoys);
@@ -403,16 +463,30 @@ class BuiltRound {
     required this.original,
     required this.baseline,
     required this.choices,
+    required this.visibleLayerCount,
   });
 
   final Assembly original;
   final IconSnapshot baseline;
   final List<RoundChoice> choices;
 
+  /// How many back-to-front layers are painted for this round (1..3).
+  final int visibleLayerCount;
+
   int get choiceCount => choices.length;
 
-  int indexOfOriginal() =>
-      choices.indexWhere((c) => c.appearance == baseline);
+  int indexOfOriginal() {
+    for (var i = 0; i < choices.length; i++) {
+      if (snapshotsVisibleLayersEqual(
+        choices[i].appearance,
+        baseline,
+        visibleLayerCount,
+      )) {
+        return i;
+      }
+    }
+    return -1;
+  }
 }
 
 /// Draws a round for [level].
@@ -439,6 +513,9 @@ BuiltRound buildRound({
   int advancedDecoysMin = advancedDecoysMinDefault,
   int advancedDecoysMax = advancedDecoysMaxDefault,
   double advancedDecoysRampSlope = advancedDecoysRampSlopeDefault,
+  int advancedIconLayersMin = advancedIconLayersMinDefault,
+  int advancedIconLayersMax = advancedIconLayersMaxDefault,
+  double advancedIconLayersRampSlope = advancedIconLayersRampSlopeDefault,
   Iterable<IconLayerAnimationType>? animationPool,
 }) {
   final rng = random ?? Random();
@@ -455,6 +532,9 @@ BuiltRound buildRound({
       advancedDecoysMin: advancedDecoysMin,
       advancedDecoysMax: advancedDecoysMax,
       advancedDecoysRampSlope: advancedDecoysRampSlope,
+      advancedIconLayersMin: advancedIconLayersMin,
+      advancedIconLayersMax: advancedIconLayersMax,
+      advancedIconLayersRampSlope: advancedIconLayersRampSlope,
       animationPool: animationPool,
     );
   } on StateError catch (error) {
@@ -481,8 +561,18 @@ BuiltRound _buildRoundOnce({
   required int advancedDecoysMin,
   required int advancedDecoysMax,
   required double advancedDecoysRampSlope,
+  required int advancedIconLayersMin,
+  required int advancedIconLayersMax,
+  required double advancedIconLayersRampSlope,
   Iterable<IconLayerAnimationType>? animationPool,
 }) {
+  final visibleLayerCount = resolveIconLayerCountForLevel(
+    level: level,
+    levelBasedProximity: levelBasedProximity,
+    minLayers: advancedIconLayersMin,
+    maxLayers: advancedIconLayersMax,
+    iconLayerCountRampSlope: advancedIconLayersRampSlope,
+  );
   final choiceCount = resolveChoiceCountForLevel(
     level: level,
     levelBasedProximity: levelBasedProximity,
@@ -510,6 +600,7 @@ BuiltRound _buildRoundOnce({
       decoyCount: choiceCount - 1,
       level: level,
       rng: rng,
+      visibleLayerCount: visibleLayerCount,
     );
   } else {
     final assemblies = _mutateOriginal(
@@ -536,7 +627,11 @@ BuiltRound _buildRoundOnce({
       'Built ${decoyChoices.length + 1} choices, expected $choiceCount.',
     );
   }
-  _requireAppearancesDiffer(baseline, decoyChoices);
+  _requireAppearancesDiffer(
+    baseline,
+    decoyChoices,
+    visibleLayerCount: visibleLayerCount,
+  );
   final choices = <RoundChoice>[
     RoundChoice(assembly: original, appearance: baseline),
     ...decoyChoices,
@@ -545,21 +640,31 @@ BuiltRound _buildRoundOnce({
     original: original,
     baseline: baseline,
     choices: List.unmodifiable(choices),
+    visibleLayerCount: visibleLayerCount,
   );
 }
 
 void _requireAppearancesDiffer(
   IconSnapshot baseline,
-  List<RoundChoice> decoys,
-) {
-  final seen = <IconSnapshot>{baseline};
+  List<RoundChoice> decoys, {
+  required int visibleLayerCount,
+}) {
+  final seen = <IconSnapshot>[baseline];
   for (final decoy in decoys) {
-    if (decoy.appearance == baseline) {
+    final appearance = decoy.appearance;
+    if (snapshotsVisibleLayersEqual(appearance, baseline, visibleLayerCount)) {
       throw StateError('Decoy appearance equals the baseline.');
     }
-    if (!seen.add(decoy.appearance)) {
-      throw StateError('Repeated decoy appearance.');
+    for (final prior in seen) {
+      if (snapshotsVisibleLayersEqual(
+        appearance,
+        prior,
+        visibleLayerCount,
+      )) {
+        throw StateError('Repeated decoy appearance.');
+      }
     }
+    seen.add(appearance);
   }
 }
 
@@ -569,10 +674,17 @@ List<RoundChoice> _buildSnapshotDecoys({
   required int decoyCount,
   required int level,
   required Random rng,
+  required int visibleLayerCount,
 }) {
   final count = decoyCount;
-  final kinds = List<SingleVisualDiffKind>.from(singleVisualDiffKinds)
-    ..shuffle(rng);
+  final kinds = [
+    for (final kind in singleVisualDiffKinds)
+      if (singleVisualDiffKindAffectsVisibleLayers(kind, visibleLayerCount))
+        kind,
+  ]..shuffle(rng);
+  if (kinds.isEmpty) {
+    throw StateError('No visible snapshot diff kinds for $visibleLayerCount layers.');
+  }
   final layer0Colors = separatedDecoyColors(original.color);
   final picked = <RoundChoice>[];
   final used = <IconSnapshot>{baseline};
@@ -599,6 +711,7 @@ List<RoundChoice> _buildSnapshotDecoys({
         layer0ColorOptions: kind == SingleVisualDiffKind.layer0Color
             ? layer0Colors
             : null,
+        visibleLayerCount: visibleLayerCount,
       );
       if (next == null) continue;
       if (!used.add(next)) continue;

@@ -326,6 +326,69 @@ void main() {
     );
   });
 
+  test('advanced icon layer count ramps between min and max', () {
+    expect(
+      resolveIconLayerCountForLevel(level: 5, levelBasedProximity: false),
+      iconMaterializedLayerCount,
+    );
+    expect(
+      resolveIconLayerCountForLevel(level: 1, levelBasedProximity: true),
+      advancedIconLayersMinDefault,
+    );
+    expect(
+      resolveIconLayerCountForLevel(level: 19, levelBasedProximity: true),
+      advancedIconLayersMaxDefault,
+    );
+    expect(
+      iconLayerCountForAdvancedLevel(
+        level: 1,
+        minLayers: 1,
+        maxLayers: 3,
+        rampSlope: 1,
+      ),
+      3,
+    );
+    var previous = iconLayerCountForAdvancedLevel(
+      level: 1,
+      minLayers: 1,
+      maxLayers: 3,
+      rampSlope: 0.5,
+    );
+    for (var level = 2; level <= decoySimilarityRampMaxLevel; level++) {
+      final next = iconLayerCountForAdvancedLevel(
+        level: level,
+        minLayers: 1,
+        maxLayers: 3,
+        rampSlope: 0.5,
+      );
+      expect(next, greaterThanOrEqualTo(previous));
+      expect(next, lessThanOrEqualTo(3));
+      previous = next;
+    }
+  });
+
+  test('buildRound respects advanced icon layer count', () {
+    final round = buildRound(
+      level: 1,
+      random: math.Random(42),
+      levelBasedProximity: true,
+      advancedIconLayersMin: 1,
+      advancedIconLayersMax: 1,
+      advancedIconLayersRampSlope: 0,
+    );
+    expect(round.visibleLayerCount, 1);
+    for (final choice in round.choices) {
+      if (snapshotsVisibleLayersEqual(
+        choice.appearance,
+        round.baseline,
+        round.visibleLayerCount,
+      )) {
+        continue;
+      }
+      expect(choice.appearance.layers[0], isNot(round.baseline.layers[0]));
+    }
+  });
+
   test('advanced decoy count ramps monotonically between min and max', () {
     var previous = decoyCountForAdvancedLevel(
       level: 1,

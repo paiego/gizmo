@@ -48,6 +48,10 @@ class AccountRepository {
   static const advancedLookDurationMaxMsKey = 'advanced_look_duration_max_ms';
   static const advancedLookDurationRampSlopeKey =
       'advanced_look_duration_ramp_slope';
+  static const advancedIconLayersMinKey = 'advanced_icon_layers_min';
+  static const advancedIconLayersMaxKey = 'advanced_icon_layers_max';
+  static const advancedIconLayersRampSlopeKey =
+      'advanced_icon_layers_ramp_slope';
 
   Future<GizmoAccount> read() async {
     final prefs = await SharedPreferences.getInstance();
@@ -92,6 +96,18 @@ class AccountRepository {
       advancedLookDurationRampSlope: _similarity(
         prefs.getDouble(advancedLookDurationRampSlopeKey),
         advancedLookDurationRampSlopeDefault,
+      ),
+      advancedIconLayersMin: _iconLayerCount(
+        prefs.getInt(advancedIconLayersMinKey),
+        advancedIconLayersMinDefault,
+      ),
+      advancedIconLayersMax: _iconLayerCount(
+        prefs.getInt(advancedIconLayersMaxKey),
+        advancedIconLayersMaxDefault,
+      ),
+      advancedIconLayersRampSlope: _similarity(
+        prefs.getDouble(advancedIconLayersRampSlopeKey),
+        advancedIconLayersRampSlopeDefault,
       ),
     );
   }
@@ -162,11 +178,31 @@ class AccountRepository {
         advancedLookDurationRampSlopeDefault,
       ),
     );
+    await prefs.setInt(
+      advancedIconLayersMinKey,
+      _iconLayerCount(account.advancedIconLayersMin, advancedIconLayersMinDefault),
+    );
+    await prefs.setInt(
+      advancedIconLayersMaxKey,
+      _iconLayerCount(account.advancedIconLayersMax, advancedIconLayersMaxDefault),
+    );
+    await prefs.setDouble(
+      advancedIconLayersRampSlopeKey,
+      _similarity(
+        account.advancedIconLayersRampSlope,
+        advancedIconLayersRampSlopeDefault,
+      ),
+    );
   }
 
   static int _decoyCount(int? value, int fallback) {
     if (value == null) return fallback;
     return value.clamp(advancedDecoysSliderMin, advancedDecoysSliderMax);
+  }
+
+  static int _iconLayerCount(int? value, int fallback) {
+    if (value == null) return fallback;
+    return value.clamp(advancedIconLayersSliderMin, advancedIconLayersSliderMax);
   }
 
   static int _lookDurationMs(int? value, int fallback) {

@@ -44,12 +44,14 @@ class IconView extends StatefulWidget {
     required this.assembly,
     required this.size,
     this.appearance,
+    this.visibleLayerCount = iconMaterializedLayerCount,
     this.palette,
     this.animate = true,
   });
 
   final Assembly assembly;
   final IconSnapshot? appearance;
+  final int visibleLayerCount;
   final double size;
   final IconPalette? palette;
 
@@ -109,6 +111,7 @@ class _IconViewState extends State<IconView>
           widget.assembly,
           colors,
           appearance: widget.appearance,
+          visibleLayerCount: widget.visibleLayerCount,
           elapsed: _elapsed,
           animationPool: LayerAnimationScope.maybePool(context),
           shimmerDurationMsOverride:
@@ -127,6 +130,7 @@ class IconPainter extends CustomPainter {
     this.assembly,
     this.palette, {
     this.appearance,
+    this.visibleLayerCount = iconMaterializedLayerCount,
     this.elapsed = Duration.zero,
     this.animationPool,
     this.shimmerDurationMsOverride,
@@ -135,6 +139,7 @@ class IconPainter extends CustomPainter {
 
   final Assembly assembly;
   final IconSnapshot? appearance;
+  final int visibleLayerCount;
   final IconPalette palette;
 
   /// Time since this icon started playing its animated layer.
@@ -197,18 +202,19 @@ class IconPainter extends CustomPainter {
           shimmerDurationMsOverride: shimmerDurationMsOverride,
           shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
         );
-    final ink = snapshotInkRadius(snapshot);
+    final layerCount = clampVisibleIconLayerCount(visibleLayerCount);
+    final ink = snapshotInkRadius(snapshot, visibleLayerCount: layerCount);
     final scale = reach <= 0 ? side / 100 : reach / ink;
     canvas.save();
     canvas.translate(side / 2, side / 2);
     canvas.scale(scale);
     canvas.translate(-iconCenter.dx, -iconCenter.dy);
     final shadowShift = Offset(_shadowOffset.dx / scale, _shadowOffset.dy / scale);
-    for (final shape in snapshot.layers) {
-      _drawLayer(canvas, shape, scale, shadowShift, shadow: true);
+    for (var i = 0; i < layerCount; i++) {
+      _drawLayer(canvas, snapshot.layers[i], scale, shadowShift, shadow: true);
     }
-    for (final shape in snapshot.layers) {
-      _drawLayer(canvas, shape, scale, shadowShift, shadow: false);
+    for (var i = 0; i < layerCount; i++) {
+      _drawLayer(canvas, snapshot.layers[i], scale, shadowShift, shadow: false);
     }
     canvas.restore();
   }
@@ -441,6 +447,7 @@ class IconPainter extends CustomPainter {
   bool shouldRepaint(IconPainter oldDelegate) =>
       oldDelegate.assembly != assembly ||
       oldDelegate.appearance != appearance ||
+      oldDelegate.visibleLayerCount != visibleLayerCount ||
       oldDelegate.palette != palette ||
       oldDelegate.elapsed != elapsed ||
       oldDelegate.shimmerDurationMsOverride != shimmerDurationMsOverride ||

@@ -138,9 +138,16 @@ class IconShape {
       );
 }
 
+/// Every materialized icon has this many painted layers (back to front).
+const int iconMaterializedLayerCount = 3;
+
+int clampVisibleIconLayerCount(int count) {
+  return count.clamp(1, iconMaterializedLayerCount);
+}
+
 /// Frozen painted icon: three layers, back to front.
 class IconSnapshot {
-  const IconSnapshot(this.layers) : assert(layers.length == 3);
+  const IconSnapshot(this.layers) : assert(layers.length == iconMaterializedLayerCount);
 
   final List<IconShape> layers;
 
@@ -460,10 +467,45 @@ List<IconShape> iconShapes(Assembly assembly) {
   return materializeIcon(assembly).layers;
 }
 
+/// True when the first [visibleLayerCount] layers of [a] and [b] paint the same.
+bool snapshotsVisibleLayersEqual(
+  IconSnapshot a,
+  IconSnapshot b,
+  int visibleLayerCount,
+) {
+  final n = clampVisibleIconLayerCount(visibleLayerCount);
+  for (var i = 0; i < n; i++) {
+    if (a.layers[i] != b.layers[i]) return false;
+  }
+  return true;
+}
+
+/// Whether [kind] changes a layer that is shown at [visibleLayerCount].
+bool singleVisualDiffKindAffectsVisibleLayers(
+  SingleVisualDiffKind kind,
+  int visibleLayerCount,
+) {
+  switch (kind) {
+    case SingleVisualDiffKind.layer0Color:
+      return clampVisibleIconLayerCount(visibleLayerCount) >= 1;
+    case SingleVisualDiffKind.layer1Color:
+    case SingleVisualDiffKind.layer1Kind:
+      return clampVisibleIconLayerCount(visibleLayerCount) >= 2;
+    case SingleVisualDiffKind.layer2Color:
+    case SingleVisualDiffKind.layer2Kind:
+      return clampVisibleIconLayerCount(visibleLayerCount) >= 3;
+  }
+}
+
 /// How many rendered shape properties differ between two snapshots.
-int snapshotPropertyDelta(IconSnapshot a, IconSnapshot b) {
+int snapshotPropertyDelta(
+  IconSnapshot a,
+  IconSnapshot b, {
+  int visibleLayerCount = iconMaterializedLayerCount,
+}) {
   var count = 0;
-  for (var i = 0; i < 3; i++) {
+  final n = clampVisibleIconLayerCount(visibleLayerCount);
+  for (var i = 0; i < n; i++) {
     final l = a.layers[i];
     final r = b.layers[i];
     if (l.kind != r.kind) count += 1;
@@ -483,8 +525,12 @@ int visualPropertyDelta(Assembly a, Assembly b) {
 }
 
 /// True when two snapshots paint the same icon.
-bool samePictureSnapshots(IconSnapshot a, IconSnapshot b) {
-  return a == b;
+bool samePictureSnapshots(
+  IconSnapshot a,
+  IconSnapshot b, {
+  int visibleLayerCount = iconMaterializedLayerCount,
+}) {
+  return snapshotsVisibleLayersEqual(a, b, visibleLayerCount);
 }
 
 /// True when [a] and [b] would paint as the same icon.
@@ -520,7 +566,11 @@ IconSnapshot? trySingleVisualDiff(
   SingleVisualDiffKind kind,
   math.Random rng, {
   Iterable<ColorId>? layer0ColorOptions,
+  int visibleLayerCount = iconMaterializedLayerCount,
 }) {
+  if (!singleVisualDiffKindAffectsVisibleLayers(kind, visibleLayerCount)) {
+    return null;
+  }
   switch (kind) {
     case SingleVisualDiffKind.layer0Color:
       if (!colorDecoyLayerIsVisible(baseline, 0)) return null;
@@ -543,19 +593,31 @@ IconSnapshot? trySingleVisualDiff(
       if (options.isEmpty) return null;
       final picked = options.elementAt(rng.nextInt(options.length));
       final next = baseline.copyLayer(0, (l) => l.copyWith(color: picked));
-      return snapshotPropertyDelta(baseline, next) == 1 ? next : null;
+      return snapshotPropertyDelta(
+                baseline,
+                next,
+                visibleLayerCount: visibleLayerCount,
+              ) ==
+              1
+          ? next
+          : null;
     case SingleVisualDiffKind.layer1Color:
-      return _diffLayerColor(baseline, 1, rng);
+      return _diffLayerColor(baseline, 1, rng, visibleLayerCount);
     case SingleVisualDiffKind.layer2Color:
-      return _diffLayerColor(baseline, 2, rng);
+      return _diffLayerColor(baseline, 2, rng, visibleLayerCount);
     case SingleVisualDiffKind.layer1Kind:
-      return _diffLayerKind(baseline, 1, rng);
+      return _diffLayerKind(baseline, 1, rng, visibleLayerCount);
     case SingleVisualDiffKind.layer2Kind:
-      return _diffLayerKind(baseline, 2, rng);
+      return _diffLayerKind(baseline, 2, rng, visibleLayerCount);
   }
 }
 
-IconSnapshot? _diffLayerColor(IconSnapshot baseline, int layer, math.Random rng) {
+IconSnapshot? _diffLayerColor(
+  IconSnapshot baseline,
+  int layer,
+  math.Random rng,
+  int visibleLayerCount,
+) {
   if (!colorDecoyLayerIsVisible(baseline, layer)) return null;
   final current = baseline.layers[layer].color;
   var options = separatedDecoyColors(current);
@@ -575,10 +637,22 @@ IconSnapshot? _diffLayerColor(IconSnapshot baseline, int layer, math.Random rng)
   if (options.isEmpty) return null;
   final picked = options.elementAt(rng.nextInt(options.length));
   final next = baseline.copyLayer(layer, (l) => l.copyWith(color: picked));
-  return snapshotPropertyDelta(baseline, next) == 1 ? next : null;
+  return snapshotPropertyDelta(
+            baseline,
+            next,
+            visibleLayerCount: visibleLayerCount,
+          ) ==
+          1
+      ? next
+      : null;
 }
 
-IconSnapshot? _diffLayerKind(IconSnapshot baseline, int layer, math.Random rng) {
+IconSnapshot? _diffLayerKind(
+  IconSnapshot baseline,
+  int layer,
+  math.Random rng,
+  int visibleLayerCount,
+) {
   final current = baseline.layers[layer];
   final options = [
     for (final k in IconShapeKind.values)
@@ -608,7 +682,14 @@ IconSnapshot? _diffLayerKind(IconSnapshot baseline, int layer, math.Random rng) 
       shape = shape.copyWith(rotation: 0.0);
     }
     final next = baseline.copyLayer(layer, (_) => shape);
-    if (snapshotPropertyDelta(baseline, next) == 1) return next;
+    if (snapshotPropertyDelta(
+          baseline,
+          next,
+          visibleLayerCount: visibleLayerCount,
+        ) ==
+        1) {
+      return next;
+    }
   }
   return null;
 }
@@ -668,9 +749,14 @@ double assemblyInkRadius(Assembly assembly) {
 }
 
 /// Greatest ink reach across frozen [snapshot] layers.
-double snapshotInkRadius(IconSnapshot snapshot) {
+double snapshotInkRadius(
+  IconSnapshot snapshot, {
+  int visibleLayerCount = iconMaterializedLayerCount,
+}) {
   var farthest = 0.0;
-  for (final shape in snapshot.layers) {
+  final n = clampVisibleIconLayerCount(visibleLayerCount);
+  for (var i = 0; i < n; i++) {
+    final shape = snapshot.layers[i];
     final reach = inkRadius(shape);
     if (reach > farthest) farthest = reach;
   }
