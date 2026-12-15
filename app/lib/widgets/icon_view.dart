@@ -398,13 +398,14 @@ class IconPainter extends CustomPainter {
   /// Impeller-safe shimmer: block grid sampled like [shimmer.frag] (no [FragmentShader]).
   void _drawFauxShimmerGrid(
     Canvas canvas,
-    Path path,
+    Path inkMaskPath,
     IconShape shape,
     double scale,
     IconLayerAnimationDescriptor animation, {
     bool overlayOnBase = false,
   }) {
-    final bounds = path.getBounds();
+    // Wave UVs use the painted layer's outer contour (matches [shimmer.frag]).
+    final bounds = shapePath(shape).getBounds();
     final p = shape.animation.shimmer;
     final base = _ink(shape, LayerMotion.still);
     final w = bounds.width <= 0 ? 100.0 : bounds.width;
@@ -416,7 +417,7 @@ class IconPainter extends CustomPainter {
     );
     final cols = (w / block).ceil();
     final rows = (h / block).ceil();
-    final cellPaint = Paint()..isAntiAlias = false;
+    final cellPaint = Paint()..isAntiAlias = true;
     final left = bounds.left;
     final top = bounds.top;
     final fillMask =
@@ -431,7 +432,7 @@ class IconPainter extends CustomPainter {
         if (rw <= 0 || rh <= 0) continue;
         final rect = Rect.fromLTWH(left + lx, top + ly, rw, rh);
         if (!fauxShimmerCellReceivesInk(
-          inkMaskPath: path,
+          inkMaskPath: inkMaskPath,
           rect: rect,
           fillMask: fillMask,
           strokeHalf: strokeHalf,
@@ -754,6 +755,14 @@ double _shimmerHash21(double x, double y) {
 
 double _shimmerFract(double v) => v - v.floorToDouble();
 
+const List<Offset> _fauxShimmerCellSampleOffsets = [
+  Offset(0.5, 0.5),
+  Offset(0, 0),
+  Offset(1, 0),
+  Offset(0, 1),
+  Offset(1, 1),
+];
+
 /// True when [rect] should receive faux shimmer where base ink for the layer
 /// would paint (respects even-odd holes and stroke distance).
 @visibleForTesting
@@ -764,7 +773,15 @@ bool fauxShimmerCellReceivesInk({
   required double strokeHalf,
 }) {
   if (fillMask) {
-    return inkMaskPath.contains(rect.center);
+    // Every sample must lie inside ink (even-odd holes, no bbox-corner bleed).
+    for (final frac in _fauxShimmerCellSampleOffsets) {
+      final point = Offset(
+        rect.left + rect.width * frac.dx,
+        rect.top + rect.height * frac.dy,
+      );
+      if (!inkMaskPath.contains(point)) return false;
+    }
+    return true;
   }
   return fauxShimmerCellTouchesStroke(inkMaskPath, rect, strokeHalf);
 }

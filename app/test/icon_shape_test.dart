@@ -316,6 +316,44 @@ void main() {
     );
   });
 
+  test('faux shimmer fill rejects cells that straddle ring inner hole', () {
+    const outer = IconShape(
+      kind: IconShapeKind.octagon,
+      radius: 30,
+      rotation: 0,
+      color: ColorId.red,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    const inner = IconShape(
+      kind: IconShapeKind.circle,
+      radius: 14,
+      rotation: 0,
+      color: ColorId.blue,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    final ringMask = iconLayerVisibleFillPath(outer, [inner]);
+    final straddle = Rect.fromCenter(
+      center: Offset(iconCenter.dx + 14.5, iconCenter.dy),
+      width: 3,
+      height: 3,
+    );
+    expect(ringMask.contains(straddle.center), isTrue);
+    expect(ringMask.contains(straddle.centerLeft), isFalse);
+    expect(
+      fauxShimmerCellReceivesInk(
+        inkMaskPath: ringMask,
+        rect: straddle,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      isFalse,
+    );
+  });
+
   test('faux shimmer nested front fill occludes back-layer ink region', () {
     const back = IconShape(
       kind: IconShapeKind.octagon,
