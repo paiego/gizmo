@@ -103,4 +103,22 @@ void main() {
       expect(scale * assemblyInkRadius(assembly), closeTo(reach, 1e-9));
     }
   });
+
+  test('snapshotInkRadius uses only visible layers', () {
+    final snapshot = materializeIcon(
+      const Assembly(
+        body: BodyId.disc,
+        top: TopId.knob,
+        side: SideId.tab,
+        hole: HoleId.round,
+        color: ColorId.blue,
+        pulse: PulseId.none,
+      ),
+    );
+    final full = snapshotInkRadius(snapshot);
+    final two = snapshotInkRadius(snapshot, visibleLayerCount: 2);
+    final one = snapshotInkRadius(snapshot, visibleLayerCount: 1);
+    expect(one, lessThanOrEqualTo(two));
+    expect(two, lessThanOrEqualTo(full));
+  });
 }

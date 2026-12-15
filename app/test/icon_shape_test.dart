@@ -223,6 +223,40 @@ void main() {
     );
   });
 
+  test('faux shimmer stroke cells skip hollow interior', () {
+    final path = Path()..addOval(Rect.fromCircle(center: const Offset(50, 50), radius: 20));
+    const interior = Rect.fromLTWH(45, 45, 10, 10);
+    const edge = Rect.fromLTWH(67, 45, 6, 6);
+    expect(fauxShimmerCellTouchesStroke(path, interior, 3), isFalse);
+    expect(fauxShimmerCellTouchesStroke(path, edge, 3), isTrue);
+  });
+
+  testWidgets('IconView paints only visibleLayerCount layers', (tester) async {
+    IconPainter.lastPaintedVisibleLayerCount = null;
+    const assembly = Assembly(
+      body: BodyId.disc,
+      top: TopId.knob,
+      side: SideId.tab,
+      hole: HoleId.round,
+      color: ColorId.blue,
+      pulse: PulseId.none,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: IconView(
+            assembly: assembly,
+            visibleLayerCount: 2,
+            size: 80,
+            animate: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(IconPainter.lastPaintedVisibleLayerCount, 2);
+  });
+
   test('faux shimmer block grid quantizes cells and respects time', () {
     const params = ShimmerAnimationParams(
       stopCount: 2,

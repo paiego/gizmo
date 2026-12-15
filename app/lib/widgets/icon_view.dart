@@ -151,6 +151,10 @@ class IconPainter extends CustomPainter {
   @visibleForTesting
   static int paintCount = 0;
 
+  /// Last [paint] call's clamped [visibleLayerCount] (widget tests).
+  @visibleForTesting
+  static int? lastPaintedVisibleLayerCount;
+
   static ui.FragmentProgram? _shimmerProgram;
   static ui.FragmentShader? _shimmerShader;
   static Future<void>? _shimmerLoad;
@@ -203,6 +207,7 @@ class IconPainter extends CustomPainter {
           shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
         );
     final layerCount = clampVisibleIconLayerCount(visibleLayerCount);
+    lastPaintedVisibleLayerCount = layerCount;
     final ink = snapshotInkRadius(snapshot, visibleLayerCount: layerCount);
     final scale = reach <= 0 ? side / 100 : reach / ink;
     canvas.save();
@@ -302,11 +307,16 @@ class IconPainter extends CustomPainter {
     );
     final cols = (w / block).ceil();
     final rows = (h / block).ceil();
-    final layerRect = bounds.inflate(block);
-    canvas.saveLayer(layerRect, Paint());
     final cellPaint = Paint()..isAntiAlias = false;
     final left = bounds.left;
     final top = bounds.top;
+    final fillMask =
+        shape.paint == IconPaint.fill && LayerMotion.still.drawFraction == null;
+    canvas.save();
+    if (fillMask) {
+      canvas.clipPath(path);
+    }
+    final strokeHalf = fillMask ? 0.0 : _strokeWidth(shape, scale) / 2;
     for (var row = 0; row < rows; row++) {
       for (var col = 0; col < cols; col++) {
         final lx = col * block;
@@ -314,6 +324,11 @@ class IconPainter extends CustomPainter {
         final rw = math.min(block, w - lx);
         final rh = math.min(block, h - ly);
         if (rw <= 0 || rh <= 0) continue;
+        final rect = Rect.fromLTWH(left + lx, top + ly, rw, rh);
+        if (!fillMask &&
+            !fauxShimmerCellTouchesStroke(path, rect, strokeHalf)) {
+          continue;
+        }
         cellPaint.color = fauxShimmerColorAt(
           params: p,
           base: base,
@@ -323,23 +338,9 @@ class IconPainter extends CustomPainter {
           height: h,
           timeRadians: time,
         );
-        canvas.drawRect(Rect.fromLTWH(left + lx, top + ly, rw, rh), cellPaint);
+        canvas.drawRect(rect, cellPaint);
       }
     }
-    final maskPaint = Paint()
-      ..blendMode = BlendMode.dstIn
-      ..color = const Color(0xFFFFFFFF)
-      ..isAntiAlias = true;
-    if (shape.paint == IconPaint.fill && LayerMotion.still.drawFraction == null) {
-      maskPaint.style = PaintingStyle.fill;
-    } else {
-      maskPaint
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = _strokeWidth(shape, scale)
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round;
-    }
-    canvas.drawPath(path, maskPaint);
     canvas.restore();
   }
 
@@ -608,6 +609,38 @@ double _shimmerHash21(double x, double y) {
 }
 
 double _shimmerFract(double v) => v - v.floorToDouble();
+
+/// True when [rect] should receive faux shimmer on a stroked layer.
+@visibleForTesting
+bool fauxShimmerCellTouchesStroke(Path path, Rect rect, double strokeHalf) {
+  if (strokeHalf <= 0) return false;
+  for (final point in [
+    rect.center,
+    rect.topLeft,
+    rect.topRight,
+    rect.bottomLeft,
+    rect.bottomRight,
+  ]) {
+    if (_distanceToPath(path, point) <= strokeHalf) return true;
+  }
+  return false;
+}
+
+double _distanceToPath(Path path, Offset point) {
+  var minDistance = double.infinity;
+  for (final metric in path.computeMetrics()) {
+    final length = metric.length;
+    if (length <= 0) continue;
+    const step = 2.0;
+    for (var d = 0.0; d <= length; d += step) {
+      final tangent = metric.getTangentForOffset(d);
+      if (tangent == null) continue;
+      final distance = (tangent.position - point).distance;
+      if (distance < minDistance) minDistance = distance;
+    }
+  }
+  return minDistance;
+}
 
 /// iOS faux path and tests — matches [shimmer.frag] block sampling and [uTime].
 @visibleForTesting
