@@ -299,6 +299,7 @@ class IconPainter extends CustomPainter {
     );
     final isShimmer =
         animEnabled && shape.animation.type == IconLayerAnimationType.shimmer;
+    final isR2 = animEnabled && shape.animation.type == IconLayerAnimationType.r2;
     final animation = animEnabled
         ? layerAnimationForPaint(
             shape.animation,
@@ -314,7 +315,7 @@ class IconPainter extends CustomPainter {
         useRuntimeShimmerShader && !shadow && isShimmer && _shimmerShader != null;
     final useFauxShimmer = !useRuntimeShimmerShader && !shadow && isShimmer;
     canvas.save();
-    if (animEnabled && !isShimmer) {
+    if (animEnabled && !isShimmer && !isR2) {
       canvas.translate(motion.slide.dx, motion.slide.dy);
       canvas.rotate(motion.turns * 2 * math.pi);
       canvas.scale(motion.scaleX, motion.scaleY);
@@ -372,7 +373,10 @@ class IconPainter extends CustomPainter {
   }
 
   Color _ink(IconShape shape, LayerMotion motion) {
-    final base = Color(palette.values[shape.color]!);
+    final useWarmR2 = shape.animation.type == IconLayerAnimationType.r2 &&
+        layerAnimationEnabledForPaint(IconLayerAnimationType.r2, animationPool);
+    final inkPalette = useWarmR2 ? warmPalette : palette;
+    final base = Color(inkPalette.values[shape.color]!);
     final cycled = Color.lerp(base, const Color(0xFFFFFFFF), motion.whiten)!;
     return cycled.withValues(alpha: cycled.a * motion.opacity);
   }
@@ -656,6 +660,7 @@ LayerMotion layerMotion(IconLayerAnimationDescriptor animation, Duration elapsed
     case IconLayerAnimationType.drawOnStroke:
       return LayerMotion.still.copyWith(drawFraction: t);
     case IconLayerAnimationType.shimmer:
+    case IconLayerAnimationType.r2:
       return LayerMotion.still;
   }
 }

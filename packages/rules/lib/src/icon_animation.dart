@@ -18,6 +18,7 @@ enum IconLayerAnimationType {
   blurIn,
   drawOnStroke,
   shimmer,
+  r2,
 }
 
 /// Timing curve for one animation cycle on a layer.
@@ -415,7 +416,15 @@ String iconLayerAnimationTypeLabel(IconLayerAnimationType type) {
       return 'Draw on stroke';
     case IconLayerAnimationType.shimmer:
       return 'Shimmer';
+    case IconLayerAnimationType.r2:
+      return 'R2';
   }
+}
+
+/// True when paint must advance [Duration] each frame (ticker / repaint).
+bool layerAnimationUsesElapsedTime(IconLayerAnimationType type) {
+  return type != IconLayerAnimationType.none &&
+      type != IconLayerAnimationType.r2;
 }
 
 /// Resolves which types [applySingleRandomLayerAnimation] may pick.

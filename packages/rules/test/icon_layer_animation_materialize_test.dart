@@ -103,12 +103,18 @@ void main() {
       expect(shimmerCount, lessThan(80));
     });
 
-    test('toggle list includes shimmer and twelve other motion types', () {
+    test('toggle list includes shimmer, r2, and twelve other motion types', () {
       expect(
         animatedIconLayerAnimationTypes,
         contains(IconLayerAnimationType.shimmer),
       );
-      expect(animatedIconLayerAnimationTypes.length, 13);
+      expect(
+        animatedIconLayerAnimationTypes,
+        contains(IconLayerAnimationType.r2),
+      );
+      expect(animatedIconLayerAnimationTypes.length, 14);
+      expect(layerAnimationUsesElapsedTime(IconLayerAnimationType.r2), isFalse);
+      expect(layerAnimationUsesElapsedTime(IconLayerAnimationType.pulse), isTrue);
       expect(layerAnimationsEnabledForUser(const []), isFalse);
       expect(layerAnimationsEnabledForUser(null), isTrue);
     });
@@ -217,6 +223,61 @@ void main() {
       for (final angle in angles) {
         expect(angle, inInclusiveRange(0, 2 * pi));
       }
+    });
+
+    test('r2 assigns warm color on animated layer only', () {
+      const layers = [
+        IconShape(
+          kind: IconShapeKind.circle,
+          radius: 10,
+          rotation: 0,
+          color: ColorId.red,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.square,
+          radius: 8,
+          rotation: 0,
+          color: ColorId.blue,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+        IconShape(
+          kind: IconShapeKind.triangle,
+          radius: 6,
+          rotation: 0,
+          color: ColorId.teal,
+          paint: IconPaint.fill,
+          thickness: 0,
+          points: 0,
+        ),
+      ];
+      const pool = [IconLayerAnimationType.r2];
+      final layerHits = <int>{};
+      final colorsOnR2 = <ColorId>{};
+      for (var seed = 0; seed < 60; seed++) {
+        final animated = applySingleRandomLayerAnimation(
+          layers,
+          Random(seed),
+          animationPool: pool,
+        );
+        final index = animated.indexWhere((l) => l.animation.isAnimated);
+        expect(index, inInclusiveRange(0, 2));
+        expect(animated[index].animation.type, IconLayerAnimationType.r2);
+        layerHits.add(index);
+        colorsOnR2.add(animated[index].color);
+        expect(colorRing, contains(animated[index].color));
+        for (var i = 0; i < 3; i++) {
+          if (i == index) continue;
+          expect(animated[i].animation.isAnimated, isFalse);
+          expect(animated[i].color, layers[i].color);
+        }
+      }
+      expect(layerHits, containsAll([0, 1, 2]));
+      expect(colorsOnR2.length, greaterThan(1));
     });
 
     test('shimmer duration override fixes materialized durationMs', () {

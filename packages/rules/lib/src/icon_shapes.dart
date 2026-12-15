@@ -167,7 +167,8 @@ bool iconSnapshotHasPaintAnimation(
   );
   for (final i in iconVisibleLayerIndices(visibleLayerCount)) {
     final type = aligned.layers[i].animation.type;
-    if (layerAnimationEnabledForPaint(type, enabledPool)) return true;
+    if (!layerAnimationEnabledForPaint(type, enabledPool)) continue;
+    if (layerAnimationUsesElapsedTime(type)) return true;
   }
   return false;
 }
@@ -501,6 +502,9 @@ List<IconShape> applyLayerAnimationWithType(
   return [
     for (var i = 0; i < 3; i++)
       layers[i].copyWith(
+        color: i == animatedLayer && type == IconLayerAnimationType.r2
+            ? colorRing[random.nextInt(colorRing.length)]
+            : layers[i].color,
         animation:
             i == animatedLayer ? descriptor : IconLayerAnimationDescriptor.none,
       ),
@@ -537,8 +541,14 @@ bool _polygonColorAssignmentCompletable(
 }
 
 /// The three shapes that paint [assembly], larger one first.
+///
+/// Layer animation (including R2 color) is omitted so geometry and grammar
+/// colors are stable for tests and tooling.
 List<IconShape> iconShapes(Assembly assembly) {
-  return materializeIcon(assembly).layers;
+  return materializeIcon(
+    assembly,
+    animationPool: const <IconLayerAnimationType>[],
+  ).layers;
 }
 
 /// True when the first [visibleLayerCount] layers of [a] and [b] paint the same.
@@ -931,9 +941,7 @@ ColorId _assignLayerPaintColor(
     return assembly.color;
   }
   if (polygonPeers.isEmpty) {
-    final anchor = ColorId.values[
-        (_structureColorBase(assembly) + layer) % ColorId.values.length];
-    return _otherColor(anchor, random);
+    return _layerColorAtMaterialize(assembly, layer, random);
   }
   final layerIndex = polygonLayerIndices.indexOf(layer);
   final remaining =
@@ -958,6 +966,11 @@ ColorId _assignLayerPaintColor(
       'No separated polygon paint color for layer $layer of $assembly.',
     );
   }
+  if (layer > 0) {
+    final withoutBack =
+        candidates.where((c) => c != assembly.color).toList(growable: false);
+    if (withoutBack.isNotEmpty) candidates = withoutBack;
+  }
   return candidates[random.nextInt(candidates.length)];
 }
 
@@ -967,7 +980,14 @@ ColorId _layerColorAtMaterialize(Assembly assembly, int layer, math.Random rando
   if (layer == 0) return assembly.color;
   final anchor = ColorId.values[
       (_structureColorBase(assembly) + layer) % ColorId.values.length];
-  return _otherColor(anchor, random);
+  for (var attempt = 0; attempt < colorRing.length; attempt++) {
+    final pick = _otherColor(anchor, random);
+    if (pick != assembly.color) return pick;
+  }
+  for (final pick in colorRing) {
+    if (pick != assembly.color) return pick;
+  }
+  return assembly.color;
 }
 
 int _structureColorBase(Assembly assembly) {

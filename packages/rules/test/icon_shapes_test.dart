@@ -168,6 +168,38 @@ void main() {
     expect(aligned.layers[2].animation.type, IconLayerAnimationType.shimmer);
   });
 
+  test('iconSnapshotHasPaintAnimation is false for r2-only snapshots', () {
+    final snapshot = _iconSnapshotWithAnimationOn(1, IconLayerAnimationType.r2);
+    expect(
+      iconSnapshotHasPaintAnimation(
+        snapshot,
+        enabledPool: [IconLayerAnimationType.r2],
+      ),
+      isFalse,
+    );
+  });
+
+  test('alignIconSnapshot keeps r2 on visible layer index', () {
+    final snapshot = _iconSnapshotWithAnimationOn(2, IconLayerAnimationType.r2);
+    final aligned = alignIconSnapshotToVisibleLayerCount(snapshot, 2);
+    expect(aligned.layers[1].animation.type, IconLayerAnimationType.r2);
+  });
+
+  test('iconShapes keeps back color off upper layers', () {
+    const assembly = Assembly(
+      body: BodyId.disc,
+      top: TopId.none,
+      side: SideId.tab,
+      hole: HoleId.slot,
+      color: ColorId.red,
+      pulse: PulseId.rim,
+    );
+    final shapes = iconShapes(assembly);
+    expect(shapes[0].color, assembly.color);
+    expect(shapes[1].color, isNot(assembly.color));
+    expect(shapes[2].color, isNot(assembly.color));
+  });
+
   test('snapshotInkRadius uses only visible layers', () {
     final snapshot = materializeIcon(
       const Assembly(
@@ -187,7 +219,10 @@ void main() {
   });
 }
 
-IconSnapshot _iconSnapshotWithAnimationOn(int layerIndex) {
+IconSnapshot _iconSnapshotWithAnimationOn(
+  int layerIndex, [
+  IconLayerAnimationType type = IconLayerAnimationType.shimmer,
+]) {
   const assembly = Assembly(
     body: BodyId.disc,
     top: TopId.knob,
@@ -197,23 +232,29 @@ IconSnapshot _iconSnapshotWithAnimationOn(int layerIndex) {
     pulse: PulseId.none,
   );
   final base = materializeIcon(assembly);
-  const shimmer = IconLayerAnimationDescriptor(
-    type: IconLayerAnimationType.shimmer,
-    durationMs: 1200,
-    easing: IconLayerAnimationEasing.linear,
-    shimmer: ShimmerAnimationParams(
-      stopCount: 2,
-      stopColors: [0xFFFFFFFF, 0xFF888888, 0, 0],
-      pixelBlockSize: 2,
-      stepCount: 4,
-      coverageThreshold: 0,
-      saturationMixCap: 1,
-    ),
-  );
+  final descriptor = type == IconLayerAnimationType.shimmer
+      ? const IconLayerAnimationDescriptor(
+          type: IconLayerAnimationType.shimmer,
+          durationMs: 1200,
+          easing: IconLayerAnimationEasing.linear,
+          shimmer: ShimmerAnimationParams(
+            stopCount: 2,
+            stopColors: [0xFFFFFFFF, 0xFF888888, 0, 0],
+            pixelBlockSize: 2,
+            stepCount: 4,
+            coverageThreshold: 0,
+            saturationMixCap: 1,
+          ),
+        )
+      : IconLayerAnimationDescriptor(
+          type: type,
+          durationMs: 1200,
+          easing: IconLayerAnimationEasing.linear,
+        );
   final layers = [
     for (var i = 0; i < 3; i++)
       base.layers[i].copyWith(
-        animation: i == layerIndex ? shimmer : IconLayerAnimationDescriptor.none,
+        animation: i == layerIndex ? descriptor : IconLayerAnimationDescriptor.none,
       ),
   ];
   return IconSnapshot(layers);

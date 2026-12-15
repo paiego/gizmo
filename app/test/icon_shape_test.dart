@@ -461,6 +461,7 @@ void main() {
     IconLayerAnimationType.pulse,
     IconLayerAnimationType.rotate,
     IconLayerAnimationType.shimmer,
+    IconLayerAnimationType.r2,
   ]) {
     testWidgets('empty materialize pool freezes $type icons', (tester) async {
       final priorAnimate = playIconLayerAnimation;
@@ -503,7 +504,8 @@ void main() {
         iconSnapshotHasPaintAnimation(appearance, enabledPool: const []),
         isFalse,
       );
-      if (type != IconLayerAnimationType.shimmer) {
+      if (type != IconLayerAnimationType.shimmer &&
+          type != IconLayerAnimationType.r2) {
         final descriptor = appearance.layers[1].animation;
         expect(
           layerMotion(descriptor, const Duration(seconds: 2)).moves,
@@ -750,7 +752,10 @@ void main() {
       isFalse,
     );
     for (final type in animatedIconLayerAnimationTypes) {
-      if (type == IconLayerAnimationType.shimmer) continue;
+      if (type == IconLayerAnimationType.shimmer ||
+          type == IconLayerAnimationType.r2) {
+        continue;
+      }
       final motion = layerMotion(
         IconLayerAnimationDescriptor(
           type: type,
