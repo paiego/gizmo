@@ -39,6 +39,11 @@ class LayerAnimationScope extends InheritedWidget {
     return maybeOf(context)?.materializePool;
   }
 
+  /// False when every layer animation type is toggled off in profile.
+  static bool layerAnimationsEnabled(BuildContext context) {
+    return layerAnimationsEnabledForUser(maybePool(context));
+  }
+
   static int? maybeShimmerDurationMsOverride(BuildContext context) {
     return maybeOf(context)?.shimmerDurationMsOverride;
   }

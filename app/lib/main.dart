@@ -15,6 +15,7 @@ import 'nav.dart';
 import 'palette_scope.dart';
 import 'palette_store.dart';
 import 'screens/home_screen.dart';
+import 'screens/icon_gallery_screen.dart';
 import 'screens/name_screen.dart';
 import 'screens/result_screen.dart';
 import 'theme.dart';
@@ -81,9 +82,11 @@ class _GizmoAppState extends State<GizmoApp> {
       _shimmerPixelBlockSizePool = shimmerBlockPool;
       _ready = true;
     });
+    clearGalleryAppearanceCache();
   }
 
   void _onMaterializePool(List<IconLayerAnimationType> pool) {
+    clearGalleryAppearanceCache();
     setState(() => _materializePool = pool);
   }
 

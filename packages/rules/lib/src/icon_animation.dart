@@ -432,14 +432,25 @@ List<IconLayerAnimationType> resolveMaterializeAnimationPool([
   ];
 }
 
+/// True when the user left at least one layer animation type enabled.
+///
+/// Null [enabledPool] means no profile scope (widget tests): treat as enabled.
+bool layerAnimationsEnabledForUser(
+  Iterable<IconLayerAnimationType>? enabledPool,
+) {
+  if (enabledPool == null) return true;
+  return enabledPool.isNotEmpty;
+}
+
 /// Whether [type] should animate at paint time given profile toggles.
 ///
-/// When [enabledPool] is null, all types paint.
+/// When [enabledPool] is null, all types paint. An empty pool paints static.
 bool layerAnimationEnabledForPaint(
   IconLayerAnimationType type,
   Iterable<IconLayerAnimationType>? enabledPool,
 ) {
   if (type == IconLayerAnimationType.none) return false;
+  if (!layerAnimationsEnabledForUser(enabledPool)) return false;
   if (enabledPool == null) return true;
   return enabledPool.contains(type);
 }

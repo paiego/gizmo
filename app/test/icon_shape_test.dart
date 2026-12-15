@@ -274,7 +274,7 @@ void main() {
       color: ColorId.blue,
       pulse: PulseId.none,
     );
-    final appearance = _iconAppearanceWithShimmerOn(1);
+    final appearance = _iconAppearanceWithTypeOn(1, IconLayerAnimationType.shimmer);
     final store = LayerAnimationStore();
     await tester.pumpWidget(
       MaterialApp(
@@ -303,6 +303,68 @@ void main() {
     final painter = _painter(tester, 0);
     expect(painter.elapsed, Duration.zero);
   });
+
+  for (final type in [
+    IconLayerAnimationType.pulse,
+    IconLayerAnimationType.rotate,
+    IconLayerAnimationType.shimmer,
+  ]) {
+    testWidgets('empty materialize pool freezes $type icons', (tester) async {
+      final priorAnimate = playIconLayerAnimation;
+      playIconLayerAnimation = true;
+      addTearDown(() => playIconLayerAnimation = priorAnimate);
+      const assembly = Assembly(
+        body: BodyId.disc,
+        top: TopId.knob,
+        side: SideId.tab,
+        hole: HoleId.round,
+        color: ColorId.blue,
+        pulse: PulseId.none,
+      );
+      final appearance = _iconAppearanceWithTypeOn(1, type);
+      final store = LayerAnimationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LayerAnimationScope(
+            materializePool: const [],
+            layerAnimations: store,
+            shimmerDurationMsOverride: null,
+            shimmerPixelBlockSizePool: shimmerPixelBlockSizeOptions,
+            onMaterializePool: (_) {},
+            onShimmerDurationMs: (_) {},
+            onShimmerPixelBlockSizePool: (_) {},
+            child: Scaffold(
+              body: IconView(
+                assembly: assembly,
+                appearance: appearance,
+                size: 96,
+                animate: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(
+        iconSnapshotHasPaintAnimation(appearance, enabledPool: const []),
+        isFalse,
+      );
+      if (type != IconLayerAnimationType.shimmer) {
+        final descriptor = appearance.layers[1].animation;
+        expect(
+          layerMotion(descriptor, const Duration(seconds: 2)).moves,
+          isTrue,
+          reason: 'descriptor still animated',
+        );
+      }
+      final painter = _painter(tester, 0);
+      expect(painter.elapsed, Duration.zero);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(painter.elapsed, Duration.zero);
+      expect(IconPainter.paintsWithElapsedMotion(painter), isFalse);
+    });
+  }
 
   testWidgets('disabled pulse in scope stops layer motion ticker', (
     tester,
@@ -600,6 +662,43 @@ Assembly _pulsed(PulseId pulse) {
     color: ColorId.blue,
     pulse: pulse,
   );
+}
+
+IconSnapshot _iconAppearanceWithTypeOn(
+  int layerIndex,
+  IconLayerAnimationType type,
+) {
+  const assembly = Assembly(
+    body: BodyId.disc,
+    top: TopId.knob,
+    side: SideId.tab,
+    hole: HoleId.round,
+    color: ColorId.blue,
+    pulse: PulseId.none,
+  );
+  final base = materializeIcon(assembly);
+  final animated = IconLayerAnimationDescriptor(
+    type: type,
+    durationMs: 800,
+    easing: IconLayerAnimationEasing.linear,
+    shimmer: type == IconLayerAnimationType.shimmer
+        ? const ShimmerAnimationParams(
+            stopCount: 2,
+            stopColors: [0xFFFFFFFF, 0xFF888888, 0, 0],
+            pixelBlockSize: 2,
+            stepCount: 4,
+            coverageThreshold: 0,
+            saturationMixCap: 1,
+          )
+        : ShimmerAnimationParams.empty,
+  );
+  return IconSnapshot([
+    for (var i = 0; i < 3; i++)
+      base.layers[i].copyWith(
+        animation:
+            i == layerIndex ? animated : IconLayerAnimationDescriptor.none,
+      ),
+  ]);
 }
 
 IconSnapshot _iconAppearanceWithShimmerOn(int layerIndex) {

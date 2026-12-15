@@ -160,8 +160,13 @@ bool iconSnapshotHasPaintAnimation(
   Iterable<IconLayerAnimationType>? enabledPool,
   int visibleLayerCount = iconMaterializedLayerCount,
 }) {
+  if (!layerAnimationsEnabledForUser(enabledPool)) return false;
+  final aligned = alignIconSnapshotToVisibleLayerCount(
+    snapshot,
+    visibleLayerCount,
+  );
   for (final i in iconVisibleLayerIndices(visibleLayerCount)) {
-    final type = snapshot.layers[i].animation.type;
+    final type = aligned.layers[i].animation.type;
     if (layerAnimationEnabledForPaint(type, enabledPool)) return true;
   }
   return false;

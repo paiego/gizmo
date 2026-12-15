@@ -20,10 +20,26 @@ const double galleryPadding = 16;
 /// One thousand legal icons that do not paint as the same picture.
 final List<Assembly> galleryAssemblies = _pickGallery();
 
-/// Materialized gallery icons, keyed by index. Cleared when pool inputs change.
-final Map<int, IconSnapshot> _galleryAppearanceCache = {};
+/// Materialized gallery icons. Keys include materialize inputs so toggles apply.
+final Map<String, IconSnapshot> _galleryAppearanceCache = {};
 
 void clearGalleryAppearanceCache() => _galleryAppearanceCache.clear();
+
+String _galleryMaterializeKey({
+  required int index,
+  Iterable<IconLayerAnimationType>? animationPool,
+  int? shimmerDurationMsOverride,
+  Iterable<int>? shimmerPixelBlockSizePool,
+}) {
+  final types = animationPool == null
+      ? 'default'
+      : animationPool.map((t) => t.name).join('|');
+  final shimmerMs = shimmerDurationMsOverride?.toString() ?? 'rand';
+  final blocks = shimmerPixelBlockSizePool == null
+      ? 'all'
+      : shimmerPixelBlockSizePool.join('|');
+  return '$index/$types/$shimmerMs/$blocks';
+}
 
 IconSnapshot _galleryAppearance(
   int index, {
@@ -31,7 +47,13 @@ IconSnapshot _galleryAppearance(
   int? shimmerDurationMsOverride,
   Iterable<int>? shimmerPixelBlockSizePool,
 }) {
-  return _galleryAppearanceCache.putIfAbsent(index, () {
+  final key = _galleryMaterializeKey(
+    index: index,
+    animationPool: animationPool,
+    shimmerDurationMsOverride: shimmerDurationMsOverride,
+    shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
+  );
+  return _galleryAppearanceCache.putIfAbsent(key, () {
     return materializeIconForGallery(
       galleryAssemblies[index],
       animationPool: animationPool,
@@ -67,6 +89,8 @@ class IconGalleryScreen extends StatefulWidget {
 }
 
 class _IconGalleryScreenState extends State<IconGalleryScreen> {
+  List<IconLayerAnimationType>? _lastMaterializePool;
+
   int get _visibleLayerCount => resolveIconLayerCountForLevel(
         level: 1,
         levelBasedProximity: widget.levelBasedProximity,
@@ -82,7 +106,20 @@ class _IconGalleryScreenState extends State<IconGalleryScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final pool = LayerAnimationScope.maybePool(context);
+    if (_lastMaterializePool != null &&
+        !_galleryPoolEq(_lastMaterializePool, pool)) {
+      clearGalleryAppearanceCache();
+    }
+    _lastMaterializePool =
+        pool == null ? null : List<IconLayerAnimationType>.from(pool);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final pool = LayerAnimationScope.maybePool(context);
     final look = GizmoLook.of(context);
     return Scaffold(
       backgroundColor: look.board,
@@ -100,7 +137,6 @@ class _IconGalleryScreenState extends State<IconGalleryScreen> {
                   galleryGap * (galleryColumns - 1)) /
               galleryColumns;
           final iconSize = math.max(24.0, math.min(cellWidth, extent) - 20);
-          final pool = LayerAnimationScope.maybePool(context);
           final shimmerDurationMsOverride =
               LayerAnimationScope.maybeShimmerDurationMsOverride(context);
           final shimmerPixelBlockSizePool =
@@ -149,6 +185,19 @@ class _IconGalleryScreenState extends State<IconGalleryScreen> {
       ),
     );
   }
+}
+
+bool _galleryPoolEq(
+  List<IconLayerAnimationType>? a,
+  List<IconLayerAnimationType>? b,
+) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null) return false;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 List<Assembly> _pickGallery() {

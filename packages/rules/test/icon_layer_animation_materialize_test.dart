@@ -103,6 +103,16 @@ void main() {
       expect(shimmerCount, lessThan(80));
     });
 
+    test('toggle list includes shimmer and twelve other motion types', () {
+      expect(
+        animatedIconLayerAnimationTypes,
+        contains(IconLayerAnimationType.shimmer),
+      );
+      expect(animatedIconLayerAnimationTypes.length, 13);
+      expect(layerAnimationsEnabledForUser(const []), isFalse);
+      expect(layerAnimationsEnabledForUser(null), isTrue);
+    });
+
     test('empty animation pool materializes with no animated layer', () {
       const assembly = Assembly(
         body: BodyId.disc,

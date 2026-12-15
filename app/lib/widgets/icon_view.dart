@@ -70,6 +70,7 @@ class _IconViewState extends State<IconView>
 
   bool _wantsTicker(BuildContext context) {
     if (!playIconLayerAnimation || !widget.animate) return false;
+    if (!LayerAnimationScope.layerAnimationsEnabled(context)) return false;
     final pool = LayerAnimationScope.maybePool(context);
     final snapshot = widget.appearance ??
         materializeIcon(
@@ -507,18 +508,38 @@ class IconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(IconPainter oldDelegate) =>
-      oldDelegate.assembly != assembly ||
-      oldDelegate.appearance != appearance ||
-      oldDelegate.visibleLayerCount != visibleLayerCount ||
-      oldDelegate.palette != palette ||
-      oldDelegate.elapsed != elapsed ||
-      oldDelegate.shimmerDurationMsOverride != shimmerDurationMsOverride ||
-      !_typeListEq(oldDelegate.animationPool, animationPool) ||
-      !_intListEq(
-        oldDelegate.shimmerPixelBlockSizePool,
-        shimmerPixelBlockSizePool,
-      );
+  bool shouldRepaint(IconPainter oldDelegate) {
+    final changed = oldDelegate.assembly != assembly ||
+        oldDelegate.appearance != appearance ||
+        oldDelegate.visibleLayerCount != visibleLayerCount ||
+        oldDelegate.palette != palette ||
+        oldDelegate.shimmerDurationMsOverride != shimmerDurationMsOverride ||
+        !_typeListEq(oldDelegate.animationPool, animationPool) ||
+        !_intListEq(
+          oldDelegate.shimmerPixelBlockSizePool,
+          shimmerPixelBlockSizePool,
+        );
+    if (changed) return true;
+    if (!paintsWithElapsedMotion(this)) return false;
+    return oldDelegate.elapsed != elapsed;
+  }
+
+  @visibleForTesting
+  static bool paintsWithElapsedMotion(IconPainter delegate) {
+    if (!layerAnimationsEnabledForUser(delegate.animationPool)) return false;
+    final snapshot = delegate.appearance ??
+        materializeIcon(
+          delegate.assembly,
+          animationPool: delegate.animationPool,
+          shimmerDurationMsOverride: delegate.shimmerDurationMsOverride,
+          shimmerPixelBlockSizePool: delegate.shimmerPixelBlockSizePool,
+        );
+    return iconSnapshotHasPaintAnimation(
+      snapshot,
+      enabledPool: delegate.animationPool,
+      visibleLayerCount: delegate.visibleLayerCount,
+    );
+  }
 
   static bool _intListEq(List<int>? a, List<int>? b) {
     if (identical(a, b)) return true;
