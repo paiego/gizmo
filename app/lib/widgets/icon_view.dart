@@ -257,10 +257,28 @@ class IconPainter extends CustomPainter {
     canvas.translate(-iconCenter.dx, -iconCenter.dy);
     final shadowShift = Offset(_shadowOffset.dx / scale, _shadowOffset.dy / scale);
     for (final i in layerIndices) {
-      _drawLayer(canvas, snapshot.layers[i], scale, shadowShift, shadow: true);
+      _drawLayer(
+        canvas,
+        snapshot.layers[i],
+        scale,
+        shadowShift,
+        layerIndex: i,
+        snapshotLayers: snapshot.layers,
+        layerIndices: layerIndices,
+        shadow: true,
+      );
     }
     for (final i in layerIndices) {
-      _drawLayer(canvas, snapshot.layers[i], scale, shadowShift, shadow: false);
+      _drawLayer(
+        canvas,
+        snapshot.layers[i],
+        scale,
+        shadowShift,
+        layerIndex: i,
+        snapshotLayers: snapshot.layers,
+        layerIndices: layerIndices,
+        shadow: false,
+      );
     }
     canvas.restore();
   }
@@ -270,6 +288,9 @@ class IconPainter extends CustomPainter {
     IconShape shape,
     double scale,
     Offset shadowShift, {
+    required int layerIndex,
+    required List<IconShape> snapshotLayers,
+    required List<int> layerIndices,
     required bool shadow,
   }) {
     final animEnabled = layerAnimationEnabledForPaint(
@@ -302,16 +323,26 @@ class IconPainter extends CustomPainter {
         ? shapePath(shape)
         : _drawnPath(shapePath(shape), motion.drawFraction!);
     final drawPath = shadow ? path.shift(shadowShift) : path;
+    final frontFillOccluders = [
+      for (final j in layerIndices)
+        if (j > layerIndex) snapshotLayers[j],
+    ];
+    final shimmerInkMaskPath = shadow
+        ? drawPath
+        : _shimmerInkMaskPath(shape, drawPath, frontFillOccluders);
     if (shadow) {
       canvas.drawPath(drawPath, _shadowPaint(shape, scale, motion));
     } else if (useFragmentShimmer) {
       canvas.drawPath(drawPath, _paint(shape, scale, LayerMotion.still));
-      canvas.drawPath(drawPath, _shimmerPaint(shape, scale, animation));
+      canvas.drawPath(
+        shimmerInkMaskPath,
+        _shimmerPaint(shape, scale, animation),
+      );
     } else if (useFauxShimmer) {
       canvas.drawPath(drawPath, _paint(shape, scale, LayerMotion.still));
       _drawFauxShimmerGrid(
         canvas,
-        drawPath,
+        shimmerInkMaskPath,
         shape,
         scale,
         animation,
@@ -321,6 +352,23 @@ class IconPainter extends CustomPainter {
       canvas.drawPath(drawPath, _paint(shape, scale, motion));
     }
     canvas.restore();
+  }
+
+  Path _shimmerInkMaskPath(
+    IconShape shape,
+    Path drawPath,
+    List<IconShape> frontFillLayers,
+  ) {
+    if (shape.paint != IconPaint.fill ||
+        LayerMotion.still.drawFraction != null) {
+      return drawPath;
+    }
+    final holes = [
+      for (final front in frontFillLayers)
+        if (front.paint == IconPaint.fill) front,
+    ];
+    if (holes.isEmpty) return drawPath;
+    return iconLayerVisibleFillPath(shape, holes);
   }
 
   Color _ink(IconShape shape, LayerMotion motion) {
@@ -382,9 +430,12 @@ class IconPainter extends CustomPainter {
         final rh = math.min(block, h - ly);
         if (rw <= 0 || rh <= 0) continue;
         final rect = Rect.fromLTWH(left + lx, top + ly, rw, rh);
-        if (fillMask) {
-          if (!fauxShimmerCellInsideFill(path, rect)) continue;
-        } else if (!fauxShimmerCellTouchesStroke(path, rect, strokeHalf)) {
+        if (!fauxShimmerCellReceivesInk(
+          inkMaskPath: path,
+          rect: rect,
+          fillMask: fillMask,
+          strokeHalf: strokeHalf,
+        )) {
           continue;
         }
         final color = fauxShimmerColorAt(
@@ -703,22 +754,19 @@ double _shimmerHash21(double x, double y) {
 
 double _shimmerFract(double v) => v - v.floorToDouble();
 
-/// True when [rect] should receive faux shimmer on a filled layer.
-///
-/// Impeller on iOS may not honor [Canvas.clipPath] before [Canvas.drawRect], so
-/// fill layers cull cells by path containment instead of a bounds clip.
+/// True when [rect] should receive faux shimmer where base ink for the layer
+/// would paint (respects even-odd holes and stroke distance).
 @visibleForTesting
-bool fauxShimmerCellInsideFill(Path path, Rect rect) {
-  for (final point in [
-    rect.center,
-    rect.topLeft,
-    rect.topRight,
-    rect.bottomLeft,
-    rect.bottomRight,
-  ]) {
-    if (path.contains(point)) return true;
+bool fauxShimmerCellReceivesInk({
+  required Path inkMaskPath,
+  required Rect rect,
+  required bool fillMask,
+  required double strokeHalf,
+}) {
+  if (fillMask) {
+    return inkMaskPath.contains(rect.center);
   }
-  return false;
+  return fauxShimmerCellTouchesStroke(inkMaskPath, rect, strokeHalf);
 }
 
 /// True when [rect] should receive faux shimmer on a stroked layer.

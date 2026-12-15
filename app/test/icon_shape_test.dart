@@ -247,9 +247,105 @@ void main() {
     final bounds = path.getBounds();
     final cornerCell = Rect.fromLTWH(bounds.left, bounds.top, 3, 3);
     expect(path.contains(cornerCell.center), isFalse);
-    expect(fauxShimmerCellInsideFill(path, cornerCell), isFalse);
+    expect(
+      fauxShimmerCellReceivesInk(
+        inkMaskPath: path,
+        rect: cornerCell,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      isFalse,
+    );
     final coreCell = Rect.fromCenter(center: iconCenter, width: 3, height: 3);
-    expect(fauxShimmerCellInsideFill(path, coreCell), isTrue);
+    expect(
+      fauxShimmerCellReceivesInk(
+        inkMaskPath: path,
+        rect: coreCell,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      isTrue,
+    );
+  });
+
+  test('faux shimmer even-odd fill skips circular hole in octagon ring', () {
+    const outer = IconShape(
+      kind: IconShapeKind.octagon,
+      radius: 30,
+      rotation: 0,
+      color: ColorId.red,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    const inner = IconShape(
+      kind: IconShapeKind.circle,
+      radius: 14,
+      rotation: 0,
+      color: ColorId.blue,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    final ringMask = iconLayerVisibleFillPath(outer, [inner]);
+    final holeCell = Rect.fromCenter(center: iconCenter, width: 3, height: 3);
+    expect(ringMask.contains(holeCell.center), isFalse);
+    expect(
+      fauxShimmerCellReceivesInk(
+        inkMaskPath: ringMask,
+        rect: holeCell,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      isFalse,
+    );
+    final bandCell = Rect.fromCenter(
+      center: Offset(iconCenter.dx + 22, iconCenter.dy),
+      width: 3,
+      height: 3,
+    );
+    expect(ringMask.contains(bandCell.center), isTrue);
+    expect(
+      fauxShimmerCellReceivesInk(
+        inkMaskPath: ringMask,
+        rect: bandCell,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      isTrue,
+    );
+  });
+
+  test('faux shimmer nested front fill occludes back-layer ink region', () {
+    const back = IconShape(
+      kind: IconShapeKind.octagon,
+      radius: 30,
+      rotation: 0,
+      color: ColorId.red,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    const front = IconShape(
+      kind: IconShapeKind.circle,
+      radius: 12,
+      rotation: 0,
+      color: ColorId.teal,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    final mask = iconLayerVisibleFillPath(back, [front]);
+    final holeCell = Rect.fromCenter(center: iconCenter, width: 3, height: 3);
+    expect(
+      fauxShimmerCellReceivesInk(
+        inkMaskPath: mask,
+        rect: holeCell,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      isFalse,
+    );
   });
 
   testWidgets('IconView paints only visibleLayerCount layers', (tester) async {

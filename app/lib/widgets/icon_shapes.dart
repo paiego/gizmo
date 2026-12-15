@@ -18,6 +18,26 @@ Path shapePath(IconShape shape) {
   return Path()..addPolygon(shapePoints(shape), true);
 }
 
+/// Fill region that remains visible for [layer] once [frontFillLayers] paint on
+/// top. Uses [PathFillType.evenOdd] so inner contours punch holes (ring / nest).
+Path iconLayerVisibleFillPath(
+  IconShape layer,
+  List<IconShape> frontFillLayers,
+) {
+  final outer = shapePath(layer);
+  if (layer.paint != IconPaint.fill || frontFillLayers.isEmpty) {
+    return outer;
+  }
+  final path = Path()..fillType = PathFillType.evenOdd;
+  path.addPath(outer, Offset.zero);
+  for (final front in frontFillLayers) {
+    if (front.paint == IconPaint.fill) {
+      path.addPath(shapePath(front), Offset.zero);
+    }
+  }
+  return path;
+}
+
 /// Greatest distance from [iconCenter] to a point on [shape].
 double measuredRadius(IconShape shape) => rules.measuredRadius(shape);
 
