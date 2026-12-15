@@ -366,7 +366,7 @@ void main() {
     }
   });
 
-  testWidgets('gallery icons use profile layer count at preview level', (
+  testWidgets('gallery icons use profile layer count at level 1', (
     tester,
   ) async {
     IconPainter.lastPaintedVisibleLayerCount = null;
