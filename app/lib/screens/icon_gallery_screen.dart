@@ -49,22 +49,49 @@ double galleryRowExtent(double viewportHeight) {
 }
 
 class IconGalleryScreen extends StatefulWidget {
-  const IconGalleryScreen({super.key});
+  const IconGalleryScreen({
+    super.key,
+    this.levelBasedProximity = false,
+    this.advancedIconLayersMin = advancedIconLayersMinDefault,
+    this.advancedIconLayersMax = advancedIconLayersMaxDefault,
+    this.advancedIconLayersRampSlope = advancedIconLayersRampSlopeDefault,
+    this.initialPreviewLevel = 1,
+  });
+
+  final bool levelBasedProximity;
+  final int advancedIconLayersMin;
+  final int advancedIconLayersMax;
+  final double advancedIconLayersRampSlope;
+
+  /// Preview level for [resolveIconLayerCountForLevel] (play starts at 1).
+  final int initialPreviewLevel;
 
   @override
   State<IconGalleryScreen> createState() => _IconGalleryScreenState();
 }
 
 class _IconGalleryScreenState extends State<IconGalleryScreen> {
+  late int _previewLevel;
+
+  int get _visibleLayerCount => resolveIconLayerCountForLevel(
+        level: _previewLevel,
+        levelBasedProximity: widget.levelBasedProximity,
+        minLayers: widget.advancedIconLayersMin,
+        maxLayers: widget.advancedIconLayersMax,
+        iconLayerCountRampSlope: widget.advancedIconLayersRampSlope,
+      );
+
   @override
   void initState() {
     super.initState();
+    _previewLevel = widget.initialPreviewLevel.clamp(1, decoySimilarityRampMaxLevel);
     clearGalleryAppearanceCache();
   }
 
   @override
   Widget build(BuildContext context) {
     final look = GizmoLook.of(context);
+    final proximity = widget.levelBasedProximity;
     return Scaffold(
       backgroundColor: look.board,
       appBar: AppBar(
@@ -72,6 +99,35 @@ class _IconGalleryScreenState extends State<IconGalleryScreen> {
         foregroundColor: look.ink,
         elevation: 0,
         title: const Text('Icons'),
+        bottom: proximity
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(56),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Preview level $_previewLevel · $_visibleLayerCount painted layers',
+                        style: TextStyle(fontSize: 13, color: look.muted),
+                      ),
+                      Slider(
+                        key: const ValueKey('gallery-preview-level'),
+                        value: _previewLevel.toDouble(),
+                        min: 1,
+                        max: decoySimilarityRampMaxLevel.toDouble(),
+                        divisions: decoySimilarityRampMaxLevel - 1,
+                        label: '$_previewLevel',
+                        activeColor: look.ink,
+                        onChanged: (value) {
+                          setState(() => _previewLevel = value.round());
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : null,
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -119,6 +175,7 @@ class _IconGalleryScreenState extends State<IconGalleryScreen> {
                     appearance: appearance,
                     size: iconSize,
                     palette: look.icons,
+                    visibleLayerCount: _visibleLayerCount,
                     animate: true,
                   ),
                 ),

@@ -789,7 +789,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute<void>(
-                    builder: (context) => const IconGalleryScreen(),
+                    builder: (context) => IconGalleryScreen(
+                      levelBasedProximity: _account.levelBasedProximity,
+                      advancedIconLayersMin: _account.advancedIconLayersMin,
+                      advancedIconLayersMax: _account.advancedIconLayersMax,
+                      advancedIconLayersRampSlope:
+                          _account.advancedIconLayersRampSlope,
+                    ),
                   ),
                 );
               },

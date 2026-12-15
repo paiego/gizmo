@@ -366,6 +366,25 @@ void main() {
     }
   });
 
+  testWidgets('gallery icons use profile layer count at preview level', (
+    tester,
+  ) async {
+    IconPainter.lastPaintedVisibleLayerCount = null;
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: IconGalleryScreen(
+          levelBasedProximity: true,
+          advancedIconLayersMin: 2,
+          advancedIconLayersMax: 2,
+          advancedIconLayersRampSlope: 0,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(IconPainter.lastPaintedVisibleLayerCount, 2);
+  });
+
   testWidgets('the profile gallery scrolls two columns in the active theme', (
     tester,
   ) async {
