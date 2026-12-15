@@ -374,7 +374,8 @@ const int iconLayerAnimationDurationMsMin = 400;
 /// Inclusive upper bound for random materialized animation duration.
 const int iconLayerAnimationDurationMsMax = 2000;
 
-/// Fixed animated layer index for the shimmer v1 release.
+/// Former shimmer v1 default layer; kept for migration notes and tests only.
+@Deprecated('Shimmer uses a random layer like other animation types.')
 const int shimmerReleaseAnimatedLayerIndex = 1;
 
 /// Non-`none` animation types for random materialization.

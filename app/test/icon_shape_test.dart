@@ -258,6 +258,61 @@ void main() {
     expect(IconPainter.lastPaintedLayerIndices, [0, 1]);
   });
 
+  for (final shimmerLayer in [0, 2]) {
+    for (final visibleLayerCount in [1, 2, 3]) {
+      testWidgets(
+        'IconView draws aligned shimmer on layer $shimmerLayer with '
+        '$visibleLayerCount visible layers',
+        (tester) async {
+          IconPainter.lastPaintedVisibleLayerCount = null;
+          IconPainter.lastPaintedLayerIndices = null;
+          final appearance = alignIconSnapshotToVisibleLayerCount(
+            _iconAppearanceWithShimmerOn(shimmerLayer),
+            visibleLayerCount,
+          );
+          final animatedIndex = appearance.layers.indexWhere(
+            (layer) => layer.animation.type == IconLayerAnimationType.shimmer,
+          );
+          expect(animatedIndex, greaterThanOrEqualTo(0));
+          expect(animatedIndex, lessThan(visibleLayerCount));
+          const assembly = Assembly(
+            body: BodyId.disc,
+            top: TopId.knob,
+            side: SideId.tab,
+            hole: HoleId.round,
+            color: ColorId.blue,
+            pulse: PulseId.none,
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Scaffold(
+                body: IconView(
+                  assembly: assembly,
+                  appearance: appearance,
+                  visibleLayerCount: visibleLayerCount,
+                  size: 96,
+                  animate: true,
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(
+            IconPainter.lastPaintedVisibleLayerCount,
+            visibleLayerCount,
+          );
+          expect(
+            IconPainter.lastPaintedLayerIndices,
+            iconVisibleLayerIndices(visibleLayerCount),
+          );
+          expect(IconPainter.lastPaintedLayerIndices, contains(animatedIndex));
+          expect(IconPainter.paintCount, greaterThan(0));
+        },
+      );
+    }
+  }
+
   test('faux shimmer block grid quantizes cells and respects time', () {
     const params = ShimmerAnimationParams(
       stopCount: 2,
@@ -450,6 +505,38 @@ Assembly _pulsed(PulseId pulse) {
     color: ColorId.blue,
     pulse: pulse,
   );
+}
+
+IconSnapshot _iconAppearanceWithShimmerOn(int layerIndex) {
+  const assembly = Assembly(
+    body: BodyId.disc,
+    top: TopId.knob,
+    side: SideId.tab,
+    hole: HoleId.round,
+    color: ColorId.blue,
+    pulse: PulseId.none,
+  );
+  final base = materializeIcon(assembly);
+  const shimmer = IconLayerAnimationDescriptor(
+    type: IconLayerAnimationType.shimmer,
+    durationMs: 800,
+    easing: IconLayerAnimationEasing.linear,
+    shimmer: ShimmerAnimationParams(
+      stopCount: 2,
+      stopColors: [0xFFFFFFFF, 0xFF888888, 0, 0],
+      pixelBlockSize: 2,
+      stepCount: 4,
+      coverageThreshold: 0,
+      saturationMixCap: 1,
+    ),
+  );
+  return IconSnapshot([
+    for (var i = 0; i < 3; i++)
+      base.layers[i].copyWith(
+        animation:
+            i == layerIndex ? shimmer : IconLayerAnimationDescriptor.none,
+      ),
+  ]);
 }
 
 IconPainter _painter(WidgetTester tester, int index) {

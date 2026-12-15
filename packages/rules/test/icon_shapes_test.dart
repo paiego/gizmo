@@ -128,6 +128,46 @@ void main() {
     expect(animated, 0);
   });
 
+  test('alignIconSnapshot keeps shimmer on visible layer index', () {
+    final snapshot = _iconSnapshotWithAnimationOn(0);
+    final aligned = alignIconSnapshotToVisibleLayerCount(snapshot, 2);
+    expect(aligned.layers[0].animation.type, IconLayerAnimationType.shimmer);
+    expect(aligned.layers[1].animation.isAnimated, isFalse);
+    expect(aligned.layers[2].animation.isAnimated, isFalse);
+  });
+
+  test('alignIconSnapshot moves front shimmer down for partial layer counts', () {
+    final onBack = alignIconSnapshotToVisibleLayerCount(
+      _iconSnapshotWithAnimationOn(0),
+      1,
+    );
+    expect(onBack.layers[0].animation.type, IconLayerAnimationType.shimmer);
+
+    final onMiddle = alignIconSnapshotToVisibleLayerCount(
+      _iconSnapshotWithAnimationOn(1),
+      1,
+    );
+    expect(onMiddle.layers[0].animation.type, IconLayerAnimationType.shimmer);
+
+    final onFront = alignIconSnapshotToVisibleLayerCount(
+      _iconSnapshotWithAnimationOn(2),
+      2,
+    );
+    expect(onFront.layers[1].animation.type, IconLayerAnimationType.shimmer);
+
+    final frontToOne = alignIconSnapshotToVisibleLayerCount(
+      _iconSnapshotWithAnimationOn(2),
+      1,
+    );
+    expect(frontToOne.layers[0].animation.type, IconLayerAnimationType.shimmer);
+  });
+
+  test('alignIconSnapshot for three visible layers is unchanged', () {
+    final snapshot = _iconSnapshotWithAnimationOn(2);
+    final aligned = alignIconSnapshotToVisibleLayerCount(snapshot, 3);
+    expect(aligned.layers[2].animation.type, IconLayerAnimationType.shimmer);
+  });
+
   test('snapshotInkRadius uses only visible layers', () {
     final snapshot = materializeIcon(
       const Assembly(
@@ -145,4 +185,36 @@ void main() {
     expect(one, lessThanOrEqualTo(two));
     expect(two, lessThanOrEqualTo(full));
   });
+}
+
+IconSnapshot _iconSnapshotWithAnimationOn(int layerIndex) {
+  const assembly = Assembly(
+    body: BodyId.disc,
+    top: TopId.knob,
+    side: SideId.tab,
+    hole: HoleId.round,
+    color: ColorId.blue,
+    pulse: PulseId.none,
+  );
+  final base = materializeIcon(assembly);
+  const shimmer = IconLayerAnimationDescriptor(
+    type: IconLayerAnimationType.shimmer,
+    durationMs: 1200,
+    easing: IconLayerAnimationEasing.linear,
+    shimmer: ShimmerAnimationParams(
+      stopCount: 2,
+      stopColors: [0xFFFFFFFF, 0xFF888888, 0, 0],
+      pixelBlockSize: 2,
+      stepCount: 4,
+      coverageThreshold: 0,
+      saturationMixCap: 1,
+    ),
+  );
+  final layers = [
+    for (var i = 0; i < 3; i++)
+      base.layers[i].copyWith(
+        animation: i == layerIndex ? shimmer : IconLayerAnimationDescriptor.none,
+      ),
+  ];
+  return IconSnapshot(layers);
 }

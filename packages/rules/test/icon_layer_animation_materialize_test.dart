@@ -55,19 +55,22 @@ void main() {
           reason: 'catalog should hit multiple animation types');
     });
 
-    test('shimmer is always on layer 1 with random params', () {
+    test('shimmer can land on any layer with random params', () {
+      final layerHits = <int>{};
       final seeds = <int>{};
       for (final assembly in legalAssemblies()) {
         final snapshot = materializeIcon(assembly);
         final index = _animatedLayerIndex(snapshot)!;
         final anim = snapshot.layers[index].animation;
         if (anim.type != IconLayerAnimationType.shimmer) continue;
-        expect(index, shimmerReleaseAnimatedLayerIndex);
+        layerHits.add(index);
         expect(anim.shimmer, isNot(ShimmerAnimationParams.empty));
         seeds.add(anim.shimmer.instanceSeed);
       }
       expect(seeds.length, greaterThan(1),
           reason: 'catalog should materialize shimmer at least once');
+      expect(layerHits, containsAll([0, 1, 2]),
+          reason: 'shimmer should appear on back, middle, and front layers');
     });
 
     test('gallery materialization biases shimmer', () {

@@ -154,7 +154,11 @@ List<int> iconVisibleLayerIndices(int visibleLayerCount) {
   return [for (var i = 0; i < n; i++) i];
 }
 
-/// Moves layer animation off painted-hidden slots onto the top visible layer.
+/// Moves layer animation onto a visible slot when it sits on a hidden index.
+///
+/// The animated layer stays on its index when that index is painted; otherwise
+/// animation moves to `min(sourceIndex, n - 1)` so shimmer (and other types)
+/// can run on any visible layer, not only the frontmost.
 IconSnapshot alignIconSnapshotToVisibleLayerCount(
   IconSnapshot snapshot,
   int visibleLayerCount,
@@ -162,21 +166,31 @@ IconSnapshot alignIconSnapshotToVisibleLayerCount(
   final n = clampVisibleIconLayerCount(visibleLayerCount);
   if (n >= iconMaterializedLayerCount) return snapshot;
   final layers = List<IconShape>.from(snapshot.layers);
-  IconLayerAnimationDescriptor? hiddenAnimation;
-  for (var i = n; i < iconMaterializedLayerCount; i++) {
+  int? sourceIndex;
+  IconLayerAnimationDescriptor? carried;
+  for (var i = 0; i < iconMaterializedLayerCount; i++) {
     if (!layers[i].animation.isAnimated) continue;
-    hiddenAnimation ??= layers[i].animation;
+    sourceIndex = i;
+    carried = layers[i].animation;
+    break;
+  }
+  if (sourceIndex == null || carried == null) return snapshot;
+  final target = sourceIndex < n ? sourceIndex : n - 1;
+  if (sourceIndex == target) {
+    for (var i = n; i < iconMaterializedLayerCount; i++) {
+      if (!layers[i].animation.isAnimated) continue;
+      layers[i] =
+          layers[i].copyWith(animation: IconLayerAnimationDescriptor.none);
+    }
+    return IconSnapshot(layers);
+  }
+  for (var i = 0; i < iconMaterializedLayerCount; i++) {
+    if (i == target) continue;
+    if (!layers[i].animation.isAnimated) continue;
     layers[i] =
         layers[i].copyWith(animation: IconLayerAnimationDescriptor.none);
   }
-  if (hiddenAnimation != null) {
-    final target = n - 1;
-    if (layers[target].animation.isAnimated) {
-      layers[target] =
-          layers[target].copyWith(animation: IconLayerAnimationDescriptor.none);
-    }
-    layers[target] = layers[target].copyWith(animation: hiddenAnimation);
-  }
+  layers[target] = layers[target].copyWith(animation: carried);
   return IconSnapshot(layers);
 }
 
@@ -400,9 +414,7 @@ List<IconShape> _materializeLayerColors(
 
 /// Picks one layer (0–2), one animated type, duration, and easing; others `none`.
 ///
-/// When the type is [IconLayerAnimationType.shimmer], the animated layer is fixed
-/// to [shimmerReleaseAnimatedLayerIndex] (middle layer). All other types use a
-/// random layer as before.
+/// Picks one random layer (0–2) for every animated type, including shimmer.
 List<IconShape> applySingleRandomLayerAnimation(
   List<IconShape> layers,
   math.Random random, {
@@ -434,9 +446,7 @@ List<IconShape> applyLayerAnimationWithType(
   if (layers.length != 3) {
     throw ArgumentError.value(layers.length, 'layers', 'expected 3 shapes');
   }
-  final animatedLayer = type == IconLayerAnimationType.shimmer
-      ? shimmerReleaseAnimatedLayerIndex
-      : random.nextInt(3);
+  final animatedLayer = random.nextInt(3);
   final durationMs = materializeLayerDurationMs(
     type,
     random,
