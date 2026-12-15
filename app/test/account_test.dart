@@ -14,7 +14,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('level-based proximity defaults on for a fresh install', () async {
+  test('level-based calculation defaults on for a fresh install', () async {
     SharedPreferences.setMockInitialValues({});
     final repository = AccountRepository(
       names: NameStore(),

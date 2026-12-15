@@ -367,7 +367,8 @@ void main() {
     }
   });
 
-  test('buildRound uses level layer cap only when proximity is on', () {
+  test('buildRound uses level layer cap only when level-based calculation is on',
+      () {
     final basic = buildRound(
       level: 1,
       random: math.Random(1),

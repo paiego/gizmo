@@ -55,7 +55,7 @@ class GizmoAccount {
   /// Target similarity at high levels when [levelBasedProximity] is on.
   final double decoySimilarityMax;
 
-  /// Ramp steepness 0..1 when level-based proximity is on (1 = instant max).
+  /// Ramp steepness 0..1 when level-based calculation is on (1 = instant max).
   final double decoySimilarityRampSlope;
 
   /// When true, similarity ramps from [decoySimilarity] to [decoySimilarityMax]

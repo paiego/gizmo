@@ -263,6 +263,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: TextStyle(color: look.muted),
             ),
             const SizedBox(height: 8),
+            SwitchListTile(
+              key: const ValueKey('level-based-calculation'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Level-based calculation'),
+              subtitle: Text(
+                'When on, each session level ramps max similarity and slope from '
+                'start similarity, and scales advanced decoy count, icon layers, '
+                'and look duration the same way. When off, only start similarity '
+                'applies.',
+                style: TextStyle(color: look.muted),
+              ),
+              value: _account.levelBasedProximity,
+              activeThumbColor: look.ink,
+              onChanged: (value) =>
+                  _apply(_account.copyWith(levelBasedProximity: value)),
+            ),
+            const SizedBox(height: 8),
             Text('Start similarity', style: TextStyle(color: look.muted)),
             Text(
               _account.decoySimilarity.toStringAsFixed(2),
@@ -318,7 +335,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Text('Advanced decoy count', style: TextStyle(color: look.ink)),
             const SizedBox(height: 4),
             Text(
-              'When level-based proximity is on, decoys ramp between min and max '
+              'When level-based calculation is on, decoys ramp between min and max '
               'by level (same curve as similarity ramp).',
               style: TextStyle(color: look.muted),
             ),
@@ -416,7 +433,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Text('Advanced icon layers', style: TextStyle(color: look.ink)),
             const SizedBox(height: 4),
             Text(
-              'When level-based proximity is on, each icon shows between min and '
+              'When level-based calculation is on, each icon shows between min and '
               'max painted layers by level (back layer first, same curve as decoys).',
               style: TextStyle(color: look.muted),
             ),
@@ -517,7 +534,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 4),
             Text(
               'How long the original stays on screen before choices appear. '
-              'Ramps from min to max by level when proximity is on.',
+              'Ramps from min to max by level when level-based calculation is on.',
               style: TextStyle(color: look.muted),
             ),
             const SizedBox(height: 8),
@@ -699,19 +716,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _setShimmerBlockSizeEnabled(size, value),
                 ),
             ],
-            SwitchListTile(
-              key: const ValueKey('level-based-proximity'),
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Level-based proximity'),
-              subtitle: Text(
-                'Off uses only start similarity. On ramps start → max by level.',
-                style: TextStyle(color: look.muted),
-              ),
-              value: _account.levelBasedProximity,
-              activeThumbColor: look.ink,
-              onChanged: (value) =>
-                  _apply(_account.copyWith(levelBasedProximity: value)),
-            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Admin'),
