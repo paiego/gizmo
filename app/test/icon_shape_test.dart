@@ -233,6 +233,25 @@ void main() {
     expect(fauxShimmerCellTouchesStroke(path, edge, 3), isTrue);
   });
 
+  test('faux shimmer fill cells skip axis-aligned bbox outside polygon', () {
+    const pentagon = IconShape(
+      kind: IconShapeKind.pentagon,
+      radius: 28,
+      rotation: 0,
+      color: ColorId.red,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    final path = shapePath(pentagon);
+    final bounds = path.getBounds();
+    final cornerCell = Rect.fromLTWH(bounds.left, bounds.top, 3, 3);
+    expect(path.contains(cornerCell.center), isFalse);
+    expect(fauxShimmerCellInsideFill(path, cornerCell), isFalse);
+    final coreCell = Rect.fromCenter(center: iconCenter, width: 3, height: 3);
+    expect(fauxShimmerCellInsideFill(path, coreCell), isTrue);
+  });
+
   testWidgets('IconView paints only visibleLayerCount layers', (tester) async {
     IconPainter.lastPaintedVisibleLayerCount = null;
     const assembly = Assembly(

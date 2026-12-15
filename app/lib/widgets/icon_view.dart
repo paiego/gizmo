@@ -373,10 +373,6 @@ class IconPainter extends CustomPainter {
     final top = bounds.top;
     final fillMask =
         shape.paint == IconPaint.fill && LayerMotion.still.drawFraction == null;
-    canvas.save();
-    if (fillMask) {
-      canvas.clipPath(path);
-    }
     final strokeHalf = fillMask ? 0.0 : _strokeWidth(shape, scale) / 2;
     for (var row = 0; row < rows; row++) {
       for (var col = 0; col < cols; col++) {
@@ -386,8 +382,9 @@ class IconPainter extends CustomPainter {
         final rh = math.min(block, h - ly);
         if (rw <= 0 || rh <= 0) continue;
         final rect = Rect.fromLTWH(left + lx, top + ly, rw, rh);
-        if (!fillMask &&
-            !fauxShimmerCellTouchesStroke(path, rect, strokeHalf)) {
+        if (fillMask) {
+          if (!fauxShimmerCellInsideFill(path, rect)) continue;
+        } else if (!fauxShimmerCellTouchesStroke(path, rect, strokeHalf)) {
           continue;
         }
         final color = fauxShimmerColorAt(
@@ -404,7 +401,6 @@ class IconPainter extends CustomPainter {
         canvas.drawRect(rect, cellPaint);
       }
     }
-    canvas.restore();
   }
 
   double _shimmerTime(IconLayerAnimationDescriptor animation) =>
@@ -706,6 +702,24 @@ double _shimmerHash21(double x, double y) {
 }
 
 double _shimmerFract(double v) => v - v.floorToDouble();
+
+/// True when [rect] should receive faux shimmer on a filled layer.
+///
+/// Impeller on iOS may not honor [Canvas.clipPath] before [Canvas.drawRect], so
+/// fill layers cull cells by path containment instead of a bounds clip.
+@visibleForTesting
+bool fauxShimmerCellInsideFill(Path path, Rect rect) {
+  for (final point in [
+    rect.center,
+    rect.topLeft,
+    rect.topRight,
+    rect.bottomLeft,
+    rect.bottomRight,
+  ]) {
+    if (path.contains(point)) return true;
+  }
+  return false;
+}
 
 /// True when [rect] should receive faux shimmer on a stroked layer.
 @visibleForTesting
