@@ -66,32 +66,66 @@ class _IconViewState extends State<IconView>
     with SingleTickerProviderStateMixin {
   Ticker? _ticker;
   Duration _elapsed = Duration.zero;
+  var _tickerRunning = false;
 
-  bool get _shouldAnimate => playIconLayerAnimation && widget.animate;
-
-  @override
-  void initState() {
-    super.initState();
-    IconPainter.preloadShimmerShader();
-    if (!_shouldAnimate) return;
-    _ticker = createTicker((elapsed) {
-      setState(() => _elapsed = elapsed);
-    })..start();
+  bool _wantsTicker(BuildContext context) {
+    if (!playIconLayerAnimation || !widget.animate) return false;
+    final pool = LayerAnimationScope.maybePool(context);
+    final snapshot = widget.appearance ??
+        materializeIcon(
+          widget.assembly,
+          animationPool: pool,
+          shimmerDurationMsOverride:
+              LayerAnimationScope.maybeShimmerDurationMsOverride(context),
+          shimmerPixelBlockSizePool:
+              LayerAnimationScope.maybeShimmerPixelBlockSizePool(context),
+        );
+    return iconSnapshotHasPaintAnimation(
+      snapshot,
+      enabledPool: pool,
+      visibleLayerCount: widget.visibleLayerCount,
+    );
   }
 
-  @override
-  void didUpdateWidget(IconView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.animate == widget.animate) return;
-    if (_shouldAnimate) {
+  void _syncTicker() {
+    final wants = _wantsTicker(context);
+    if (wants == _tickerRunning) return;
+    _tickerRunning = wants;
+    if (wants) {
       _ticker ??= createTicker((elapsed) {
         setState(() => _elapsed = elapsed);
       })..start();
     } else {
       _ticker?.dispose();
       _ticker = null;
-      _elapsed = Duration.zero;
+      if (_elapsed != Duration.zero) {
+        setState(() => _elapsed = Duration.zero);
+      }
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    IconPainter.preloadShimmerShader();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(IconView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animate == widget.animate &&
+        oldWidget.appearance == widget.appearance &&
+        oldWidget.assembly == widget.assembly &&
+        oldWidget.visibleLayerCount == widget.visibleLayerCount) {
+      return;
+    }
+    _syncTicker();
   }
 
   @override
@@ -237,18 +271,28 @@ class IconPainter extends CustomPainter {
     Offset shadowShift, {
     required bool shadow,
   }) {
-    final isShimmer = shape.animation.type == IconLayerAnimationType.shimmer;
-    final animation = layerAnimationForPaint(
-      shape.animation,
-      shimmerDurationMsOverride: shimmerDurationMsOverride,
+    final animEnabled = layerAnimationEnabledForPaint(
+      shape.animation.type,
+      animationPool,
     );
-    final motion =
-        isShimmer ? LayerMotion.still : layerMotion(animation, elapsed);
+    final isShimmer =
+        animEnabled && shape.animation.type == IconLayerAnimationType.shimmer;
+    final animation = animEnabled
+        ? layerAnimationForPaint(
+            shape.animation,
+            shimmerDurationMsOverride: shimmerDurationMsOverride,
+          )
+        : IconLayerAnimationDescriptor.none;
+    final motion = isShimmer
+        ? LayerMotion.still
+        : animEnabled
+            ? layerMotion(animation, elapsed)
+            : LayerMotion.still;
     final useFragmentShimmer =
         useRuntimeShimmerShader && !shadow && isShimmer && _shimmerShader != null;
     final useFauxShimmer = !useRuntimeShimmerShader && !shadow && isShimmer;
     canvas.save();
-    if (!isShimmer) {
+    if (animEnabled && !isShimmer) {
       canvas.translate(motion.slide.dx, motion.slide.dy);
       canvas.rotate(motion.turns * 2 * math.pi);
       canvas.scale(motion.scaleX, motion.scaleY);
@@ -470,12 +514,26 @@ class IconPainter extends CustomPainter {
       oldDelegate.palette != palette ||
       oldDelegate.elapsed != elapsed ||
       oldDelegate.shimmerDurationMsOverride != shimmerDurationMsOverride ||
+      !_typeListEq(oldDelegate.animationPool, animationPool) ||
       !_intListEq(
         oldDelegate.shimmerPixelBlockSizePool,
         shimmerPixelBlockSizePool,
       );
 
   static bool _intListEq(List<int>? a, List<int>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return a == b;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _typeListEq(
+    List<IconLayerAnimationType>? a,
+    List<IconLayerAnimationType>? b,
+  ) {
     if (identical(a, b)) return true;
     if (a == null || b == null) return a == b;
     if (a.length != b.length) return false;

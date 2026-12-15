@@ -154,6 +154,19 @@ List<int> iconVisibleLayerIndices(int visibleLayerCount) {
   return [for (var i = 0; i < n; i++) i];
 }
 
+/// True when any visible layer would animate at paint per [enabledPool].
+bool iconSnapshotHasPaintAnimation(
+  IconSnapshot snapshot, {
+  Iterable<IconLayerAnimationType>? enabledPool,
+  int visibleLayerCount = iconMaterializedLayerCount,
+}) {
+  for (final i in iconVisibleLayerIndices(visibleLayerCount)) {
+    final type = snapshot.layers[i].animation.type;
+    if (layerAnimationEnabledForPaint(type, enabledPool)) return true;
+  }
+  return false;
+}
+
 /// Moves layer animation onto a visible slot when it sits on a hidden index.
 ///
 /// The animated layer stays on its index when that index is painted; otherwise
@@ -341,21 +354,26 @@ IconSnapshot _materializeIconInternal(
       final layers = _materializeLayerColors(assembly, geometry, attempt);
       final rng = math.Random(_seed(assembly, 991) + attempt * 41);
       final pool = resolveMaterializeAnimationPool(animationPool);
-      final animatedLayers = pickAnimationType == null
-          ? applySingleRandomLayerAnimation(
-              layers,
-              rng,
-              animationPool: pool,
-              shimmerDurationMsOverride: shimmerDurationMsOverride,
-              shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
-            )
-          : applyLayerAnimationWithType(
-              layers,
-              rng,
-              pickAnimationType(pool, rng),
-              shimmerDurationMsOverride: shimmerDurationMsOverride,
-              shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
-            );
+      final animatedLayers = pool.isEmpty
+          ? [
+              for (final layer in layers)
+                layer.copyWith(animation: IconLayerAnimationDescriptor.none),
+            ]
+          : pickAnimationType == null
+              ? applySingleRandomLayerAnimation(
+                  layers,
+                  rng,
+                  animationPool: pool,
+                  shimmerDurationMsOverride: shimmerDurationMsOverride,
+                  shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
+                )
+              : applyLayerAnimationWithType(
+                  layers,
+                  rng,
+                  pickAnimationType(pool, rng),
+                  shimmerDurationMsOverride: shimmerDurationMsOverride,
+                  shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
+                );
       final snapshot = IconSnapshot(animatedLayers);
       if (iconSnapshotPolygonColorGapSatisfied(snapshot)) return snapshot;
     } on StateError {
@@ -426,6 +444,12 @@ List<IconShape> applySingleRandomLayerAnimation(
     throw ArgumentError.value(layers.length, 'layers', 'expected 3 shapes');
   }
   final animatedTypes = resolveMaterializeAnimationPool(animationPool);
+  if (animatedTypes.isEmpty) {
+    return [
+      for (final layer in layers)
+        layer.copyWith(animation: IconLayerAnimationDescriptor.none),
+    ];
+  }
   final type = animatedTypes[random.nextInt(animatedTypes.length)];
   return applyLayerAnimationWithType(
     layers,

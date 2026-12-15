@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gizmo/layer_animation_scope.dart';
+import 'package:gizmo/layer_animation_store.dart';
 import 'package:gizmo/widgets/icon_shapes.dart';
 import 'package:gizmo/widgets/icon_view.dart';
 import 'package:gizmo_rules/gizmo_rules.dart'
@@ -256,6 +258,99 @@ void main() {
     await tester.pump();
     expect(IconPainter.lastPaintedVisibleLayerCount, 2);
     expect(IconPainter.lastPaintedLayerIndices, [0, 1]);
+  });
+
+  testWidgets('disabled animation type paints static stored appearance', (
+    tester,
+  ) async {
+    final priorAnimate = playIconLayerAnimation;
+    playIconLayerAnimation = true;
+    addTearDown(() => playIconLayerAnimation = priorAnimate);
+    const assembly = Assembly(
+      body: BodyId.disc,
+      top: TopId.knob,
+      side: SideId.tab,
+      hole: HoleId.round,
+      color: ColorId.blue,
+      pulse: PulseId.none,
+    );
+    final appearance = _iconAppearanceWithShimmerOn(1);
+    final store = LayerAnimationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayerAnimationScope(
+          materializePool: [IconLayerAnimationType.pulse],
+          layerAnimations: store,
+          shimmerDurationMsOverride: null,
+          shimmerPixelBlockSizePool: shimmerPixelBlockSizeOptions,
+          onMaterializePool: (_) {},
+          onShimmerDurationMs: (_) {},
+          onShimmerPixelBlockSizePool: (_) {},
+          child: Scaffold(
+            body: IconView(
+              assembly: assembly,
+              appearance: appearance,
+              size: 96,
+              animate: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
+    await tester.pump(const Duration(milliseconds: 400));
+    final painter = _painter(tester, 0);
+    expect(painter.elapsed, Duration.zero);
+  });
+
+  testWidgets('disabled pulse in scope stops layer motion ticker', (
+    tester,
+  ) async {
+    final priorAnimate = playIconLayerAnimation;
+    playIconLayerAnimation = true;
+    addTearDown(() => playIconLayerAnimation = priorAnimate);
+    const assembly = Assembly(
+      body: BodyId.disc,
+      top: TopId.knob,
+      side: SideId.tab,
+      hole: HoleId.round,
+      color: ColorId.blue,
+      pulse: PulseId.core,
+    );
+    final animated = materializeIcon(assembly);
+    final type = animated.layers
+        .firstWhere((l) => l.animation.isAnimated)
+        .animation
+        .type;
+    final allowed = animatedIconLayerAnimationTypes
+        .where((t) => t != type)
+        .toList();
+    expect(allowed, isNotEmpty);
+    final store = LayerAnimationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LayerAnimationScope(
+          materializePool: allowed,
+          layerAnimations: store,
+          shimmerDurationMsOverride: null,
+          shimmerPixelBlockSizePool: shimmerPixelBlockSizeOptions,
+          onMaterializePool: (_) {},
+          onShimmerDurationMs: (_) {},
+          onShimmerPixelBlockSizePool: (_) {},
+          child: Scaffold(
+            body: IconView(
+              assembly: assembly,
+              appearance: animated,
+              size: 96,
+              animate: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, 0);
   });
 
   for (final shimmerLayer in [0, 2]) {

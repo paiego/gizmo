@@ -103,6 +103,19 @@ void main() {
       expect(shimmerCount, lessThan(80));
     });
 
+    test('empty animation pool materializes with no animated layer', () {
+      const assembly = Assembly(
+        body: BodyId.disc,
+        top: TopId.knob,
+        side: SideId.tab,
+        hole: HoleId.round,
+        color: ColorId.blue,
+        pulse: PulseId.none,
+      );
+      final snapshot = materializeIcon(assembly, animationPool: const []);
+      expect(_animatedLayerCount(snapshot), 0);
+    });
+
     test('applySingleRandomLayerAnimation only picks from animationPool', () {
       const layers = [
         IconShape(

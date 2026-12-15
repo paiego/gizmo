@@ -421,14 +421,25 @@ String iconLayerAnimationTypeLabel(IconLayerAnimationType type) {
 /// Resolves which types [applySingleRandomLayerAnimation] may pick.
 ///
 /// When [enabledTypes] is null, every non-`none` type is allowed. An empty
-/// enabled set falls back to the full catalog so materialization never stalls.
+/// enabled set means no layer animation at materialize or paint.
 List<IconLayerAnimationType> resolveMaterializeAnimationPool([
   Iterable<IconLayerAnimationType>? enabledTypes,
 ]) {
   if (enabledTypes == null) return animatedIconLayerAnimationTypes;
-  final pool = [
+  return [
     for (final type in enabledTypes)
       if (type != IconLayerAnimationType.none) type,
   ];
-  return pool.isEmpty ? animatedIconLayerAnimationTypes : pool;
+}
+
+/// Whether [type] should animate at paint time given profile toggles.
+///
+/// When [enabledPool] is null, all types paint.
+bool layerAnimationEnabledForPaint(
+  IconLayerAnimationType type,
+  Iterable<IconLayerAnimationType>? enabledPool,
+) {
+  if (type == IconLayerAnimationType.none) return false;
+  if (enabledPool == null) return true;
+  return enabledPool.contains(type);
 }

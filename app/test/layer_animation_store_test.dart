@@ -15,6 +15,15 @@ void main() {
     );
   });
 
+  test('all disabled types yield empty materialize pool', () async {
+    SharedPreferences.setMockInitialValues({
+      for (final type in animatedIconLayerAnimationTypes)
+        LayerAnimationStore.storageKeyFor(type): false,
+    });
+    final store = LayerAnimationStore();
+    expect(await store.materializePool(), isEmpty);
+  });
+
   test('disabled types drop out of the materialize pool', () async {
     SharedPreferences.setMockInitialValues({
       LayerAnimationStore.storageKeyFor(IconLayerAnimationType.shimmer): false,
