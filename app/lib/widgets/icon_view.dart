@@ -155,6 +155,10 @@ class IconPainter extends CustomPainter {
   @visibleForTesting
   static int? lastPaintedVisibleLayerCount;
 
+  /// Last [paint] call's back-to-front layer indices (widget tests).
+  @visibleForTesting
+  static List<int>? lastPaintedLayerIndices;
+
   static ui.FragmentProgram? _shimmerProgram;
   static ui.FragmentShader? _shimmerShader;
   static Future<void>? _shimmerLoad;
@@ -207,7 +211,9 @@ class IconPainter extends CustomPainter {
           shimmerPixelBlockSizePool: shimmerPixelBlockSizePool,
         );
     final layerCount = clampVisibleIconLayerCount(visibleLayerCount);
+    final layerIndices = iconVisibleLayerIndices(layerCount);
     lastPaintedVisibleLayerCount = layerCount;
+    lastPaintedLayerIndices = layerIndices;
     final ink = snapshotInkRadius(snapshot, visibleLayerCount: layerCount);
     final scale = reach <= 0 ? side / 100 : reach / ink;
     canvas.save();
@@ -215,10 +221,10 @@ class IconPainter extends CustomPainter {
     canvas.scale(scale);
     canvas.translate(-iconCenter.dx, -iconCenter.dy);
     final shadowShift = Offset(_shadowOffset.dx / scale, _shadowOffset.dy / scale);
-    for (var i = 0; i < layerCount; i++) {
+    for (final i in layerIndices) {
       _drawLayer(canvas, snapshot.layers[i], scale, shadowShift, shadow: true);
     }
-    for (var i = 0; i < layerCount; i++) {
+    for (final i in layerIndices) {
       _drawLayer(canvas, snapshot.layers[i], scale, shadowShift, shadow: false);
     }
     canvas.restore();
@@ -254,9 +260,18 @@ class IconPainter extends CustomPainter {
     if (shadow) {
       canvas.drawPath(drawPath, _shadowPaint(shape, scale, motion));
     } else if (useFragmentShimmer) {
+      canvas.drawPath(drawPath, _paint(shape, scale, LayerMotion.still));
       canvas.drawPath(drawPath, _shimmerPaint(shape, scale, animation));
     } else if (useFauxShimmer) {
-      _drawFauxShimmerGrid(canvas, drawPath, shape, scale, animation);
+      canvas.drawPath(drawPath, _paint(shape, scale, LayerMotion.still));
+      _drawFauxShimmerGrid(
+        canvas,
+        drawPath,
+        shape,
+        scale,
+        animation,
+        overlayOnBase: true,
+      );
     } else {
       canvas.drawPath(drawPath, _paint(shape, scale, motion));
     }
@@ -293,8 +308,9 @@ class IconPainter extends CustomPainter {
     Path path,
     IconShape shape,
     double scale,
-    IconLayerAnimationDescriptor animation,
-  ) {
+    IconLayerAnimationDescriptor animation, {
+    bool overlayOnBase = false,
+  }) {
     final bounds = path.getBounds();
     final p = shape.animation.shimmer;
     final base = _ink(shape, LayerMotion.still);
@@ -329,7 +345,7 @@ class IconPainter extends CustomPainter {
             !fauxShimmerCellTouchesStroke(path, rect, strokeHalf)) {
           continue;
         }
-        cellPaint.color = fauxShimmerColorAt(
+        final color = fauxShimmerColorAt(
           params: p,
           base: base,
           localX: lx + rw / 2,
@@ -338,6 +354,8 @@ class IconPainter extends CustomPainter {
           height: h,
           timeRadians: time,
         );
+        if (overlayOnBase && color.a <= 0) continue;
+        cellPaint.color = color;
         canvas.drawRect(rect, cellPaint);
       }
     }

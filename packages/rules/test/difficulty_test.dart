@@ -367,6 +367,26 @@ void main() {
     }
   });
 
+  test('buildRound uses level layer cap only when proximity is on', () {
+    final basic = buildRound(
+      level: 1,
+      random: math.Random(1),
+      levelBasedProximity: false,
+      advancedIconLayersMin: 2,
+      advancedIconLayersMax: 2,
+    );
+    expect(basic.visibleLayerCount, iconMaterializedLayerCount);
+    final advanced = buildRound(
+      level: 1,
+      random: math.Random(1),
+      levelBasedProximity: true,
+      advancedIconLayersMin: 2,
+      advancedIconLayersMax: 2,
+      advancedIconLayersRampSlope: 0,
+    );
+    expect(advanced.visibleLayerCount, 2);
+  });
+
   test('buildRound respects advanced icon layer count', () {
     final round = buildRound(
       level: 1,

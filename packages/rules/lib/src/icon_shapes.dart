@@ -145,6 +145,41 @@ int clampVisibleIconLayerCount(int count) {
   return count.clamp(1, iconMaterializedLayerCount);
 }
 
+/// Layer indices painted back-to-front when [visibleLayerCount] shapes show.
+///
+/// Spec: the back layer is index 0; [visibleLayerCount] `n` paints `0 .. n-1`
+/// and omits smaller nested layers at higher indices.
+List<int> iconVisibleLayerIndices(int visibleLayerCount) {
+  final n = clampVisibleIconLayerCount(visibleLayerCount);
+  return [for (var i = 0; i < n; i++) i];
+}
+
+/// Moves layer animation off painted-hidden slots onto the top visible layer.
+IconSnapshot alignIconSnapshotToVisibleLayerCount(
+  IconSnapshot snapshot,
+  int visibleLayerCount,
+) {
+  final n = clampVisibleIconLayerCount(visibleLayerCount);
+  if (n >= iconMaterializedLayerCount) return snapshot;
+  final layers = List<IconShape>.from(snapshot.layers);
+  IconLayerAnimationDescriptor? hiddenAnimation;
+  for (var i = n; i < iconMaterializedLayerCount; i++) {
+    if (!layers[i].animation.isAnimated) continue;
+    hiddenAnimation ??= layers[i].animation;
+    layers[i] =
+        layers[i].copyWith(animation: IconLayerAnimationDescriptor.none);
+  }
+  if (hiddenAnimation != null) {
+    final target = n - 1;
+    if (layers[target].animation.isAnimated) {
+      layers[target] =
+          layers[target].copyWith(animation: IconLayerAnimationDescriptor.none);
+    }
+    layers[target] = layers[target].copyWith(animation: hiddenAnimation);
+  }
+  return IconSnapshot(layers);
+}
+
 /// Frozen painted icon: three layers, back to front.
 class IconSnapshot {
   const IconSnapshot(this.layers) : assert(layers.length == iconMaterializedLayerCount);
@@ -473,8 +508,7 @@ bool snapshotsVisibleLayersEqual(
   IconSnapshot b,
   int visibleLayerCount,
 ) {
-  final n = clampVisibleIconLayerCount(visibleLayerCount);
-  for (var i = 0; i < n; i++) {
+  for (final i in iconVisibleLayerIndices(visibleLayerCount)) {
     if (a.layers[i] != b.layers[i]) return false;
   }
   return true;
@@ -504,8 +538,7 @@ int snapshotPropertyDelta(
   int visibleLayerCount = iconMaterializedLayerCount,
 }) {
   var count = 0;
-  final n = clampVisibleIconLayerCount(visibleLayerCount);
-  for (var i = 0; i < n; i++) {
+  for (final i in iconVisibleLayerIndices(visibleLayerCount)) {
     final l = a.layers[i];
     final r = b.layers[i];
     if (l.kind != r.kind) count += 1;
@@ -754,8 +787,7 @@ double snapshotInkRadius(
   int visibleLayerCount = iconMaterializedLayerCount,
 }) {
   var farthest = 0.0;
-  final n = clampVisibleIconLayerCount(visibleLayerCount);
-  for (var i = 0; i < n; i++) {
+  for (final i in iconVisibleLayerIndices(visibleLayerCount)) {
     final shape = snapshot.layers[i];
     final reach = inkRadius(shape);
     if (reach > farthest) farthest = reach;

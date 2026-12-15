@@ -67,7 +67,7 @@ class _RoundCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Level ${entry.level}'
+              'Level ${entry.level} · ${entry.visibleLayerCount} painted layers'
               '${entry.incorrectTapIndex != null ? ' · miss tap #${entry.incorrectTapIndex}' : ''}',
               style: TextStyle(
                 fontWeight: FontWeight.w600,

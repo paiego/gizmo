@@ -255,6 +255,7 @@ void main() {
     );
     await tester.pump();
     expect(IconPainter.lastPaintedVisibleLayerCount, 2);
+    expect(IconPainter.lastPaintedLayerIndices, [0, 1]);
   });
 
   test('faux shimmer block grid quantizes cells and respects time', () {

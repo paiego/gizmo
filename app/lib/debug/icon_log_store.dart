@@ -16,6 +16,7 @@ class IconLogStore {
     entries.add(
       IconRoundLogEntry(
         level: level,
+        visibleLayerCount: round.visibleLayerCount,
         dealtAt: DateTime.now(),
         original: round.original,
         baseline: round.baseline,
@@ -44,6 +45,7 @@ class IconLogStore {
 class IconRoundLogEntry {
   const IconRoundLogEntry({
     required this.level,
+    required this.visibleLayerCount,
     required this.dealtAt,
     required this.original,
     required this.baseline,
@@ -52,6 +54,7 @@ class IconRoundLogEntry {
   });
 
   final int level;
+  final int visibleLayerCount;
   final DateTime dealtAt;
   final Assembly original;
   final IconSnapshot baseline;
@@ -61,6 +64,7 @@ class IconRoundLogEntry {
   IconRoundLogEntry copyWith({int? incorrectTapIndex}) {
     return IconRoundLogEntry(
       level: level,
+      visibleLayerCount: visibleLayerCount,
       dealtAt: dealtAt,
       original: original,
       baseline: baseline,

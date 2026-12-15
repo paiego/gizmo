@@ -104,6 +104,30 @@ void main() {
     }
   });
 
+  test('iconVisibleLayerIndices paints back layers first', () {
+    expect(iconVisibleLayerIndices(1), [0]);
+    expect(iconVisibleLayerIndices(2), [0, 1]);
+    expect(iconVisibleLayerIndices(3), [0, 1, 2]);
+  });
+
+  test('alignIconSnapshot moves animation off hidden layers', () {
+    const assembly = Assembly(
+      body: BodyId.disc,
+      top: TopId.knob,
+      side: SideId.tab,
+      hole: HoleId.round,
+      color: ColorId.blue,
+      pulse: PulseId.none,
+    );
+    final snapshot = materializeIcon(assembly);
+    final aligned = alignIconSnapshotToVisibleLayerCount(snapshot, 1);
+    expect(aligned.layers[2].animation.isAnimated, isFalse);
+    final animated = aligned.layers.indexWhere(
+      (layer) => layer.animation.isAnimated,
+    );
+    expect(animated, 0);
+  });
+
   test('snapshotInkRadius uses only visible layers', () {
     final snapshot = materializeIcon(
       const Assembly(

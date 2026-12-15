@@ -588,7 +588,10 @@ BuiltRound _buildRoundOnce({
     rampSlope: decoySimilarityRampSlope,
     levelBasedProximity: levelBasedProximity,
   );
-  final baseline = materializeIcon(original, animationPool: animationPool);
+  final baseline = alignIconSnapshotToVisibleLayerCount(
+    materializeIcon(original, animationPool: animationPool),
+    visibleLayerCount,
+  );
   final changes = decoyVariationCountForSimilarity(effectiveSimilarity);
   final colorCap = maxMutationColorDistanceForSimilarity(effectiveSimilarity);
 
@@ -617,7 +620,10 @@ BuiltRound _buildRoundOnce({
       for (final assembly in assemblies)
         RoundChoice(
           assembly: assembly,
-          appearance: materializeIcon(assembly, animationPool: animationPool),
+          appearance: alignIconSnapshotToVisibleLayerCount(
+            materializeIcon(assembly, animationPool: animationPool),
+            visibleLayerCount,
+          ),
         ),
     ];
   }
