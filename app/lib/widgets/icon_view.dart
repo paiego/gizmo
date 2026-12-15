@@ -349,6 +349,14 @@ class IconPainter extends CustomPainter {
         animation,
         overlayOnBase: true,
       );
+    } else if (isR2) {
+      _drawR2TwinkleGrid(
+        canvas,
+        shimmerInkMaskPath,
+        shape,
+        scale,
+        layerIndex: layerIndex,
+      );
     } else {
       canvas.drawPath(drawPath, _paint(shape, scale, motion));
     }
@@ -397,6 +405,54 @@ class IconPainter extends CustomPainter {
       ..strokeWidth = _strokeWidth(shape, scale)
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round;
+  }
+
+  /// Per-pixel R2 twinkle: warm base dimmed by a shared 3s sine per cell phase.
+  void _drawR2TwinkleGrid(
+    Canvas canvas,
+    Path inkMaskPath,
+    IconShape shape,
+    double scale, {
+    required int layerIndex,
+  }) {
+    final bounds = shapePath(shape).getBounds();
+    final base = _ink(shape, LayerMotion.still);
+    final baseArgb = base.toARGB32();
+    final w = bounds.width <= 0 ? 100.0 : bounds.width;
+    final h = bounds.height <= 0 ? 100.0 : bounds.height;
+    const block = 1.0;
+    final cols = (w / block).ceil();
+    final rows = (h / block).ceil();
+    final cellPaint = Paint()..isAntiAlias = true;
+    final left = bounds.left;
+    final top = bounds.top;
+    final seed = iconAssemblyLayerSeed(assembly, layerIndex);
+    final fillMask =
+        shape.paint == IconPaint.fill && LayerMotion.still.drawFraction == null;
+    final strokeHalf = fillMask ? 0.0 : _strokeWidth(shape, scale) / 2;
+    for (var row = 0; row < rows; row++) {
+      for (var col = 0; col < cols; col++) {
+        final lx = col * block;
+        final ly = row * block;
+        final rw = math.min(block, w - lx);
+        final rh = math.min(block, h - ly);
+        if (rw <= 0 || rh <= 0) continue;
+        final rect = Rect.fromLTWH(left + lx, top + ly, rw, rh);
+        if (!fauxShimmerCellReceivesInk(
+          inkMaskPath: inkMaskPath,
+          rect: rect,
+          fillMask: fillMask,
+          strokeHalf: strokeHalf,
+        )) {
+          continue;
+        }
+        final phase = r2TwinklePhaseOffset(seed, layerIndex, col, row);
+        cellPaint.color = Color(
+          r2TwinkleArgb(baseArgb, elapsed, phase),
+        );
+        canvas.drawRect(rect, cellPaint);
+      }
+    }
   }
 
   /// Impeller-safe shimmer: block grid sampled like [shimmer.frag] (no [FragmentShader]).

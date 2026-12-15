@@ -874,6 +874,11 @@ IconPoint _at(double angle, double reach) {
 }
 
 int _seed(Assembly assembly, int layer) {
+  return iconAssemblyLayerSeed(assembly, layer);
+}
+
+/// Stable seed for materialize and R2 twinkle phase (matches [_seed]).
+int iconAssemblyLayerSeed(Assembly assembly, int layer) {
   return layer +
       8 * assembly.body.index +
       32 * assembly.top.index +

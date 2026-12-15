@@ -241,11 +241,15 @@ List<int> resolveShimmerPixelBlockSizePool([Iterable<int>? enabledSizes]) {
 const int shimmerDurationOverrideMsDefaultDisplay = 1200;
 
 /// Picks materialized layer duration; [shimmerDurationMsOverride] fixes shimmer only.
+/// One full R2 twinkle cycle (dim to black and back to warm base).
+const int r2TwinklePeriodMs = 3000;
+
 int materializeLayerDurationMs(
   IconLayerAnimationType type,
   math.Random random, {
   int? shimmerDurationMsOverride,
 }) {
+  if (type == IconLayerAnimationType.r2) return r2TwinklePeriodMs;
   final span =
       iconLayerAnimationDurationMsMax - iconLayerAnimationDurationMsMin + 1;
   if (type == IconLayerAnimationType.shimmer &&
@@ -423,8 +427,56 @@ String iconLayerAnimationTypeLabel(IconLayerAnimationType type) {
 
 /// True when paint must advance [Duration] each frame (ticker / repaint).
 bool layerAnimationUsesElapsedTime(IconLayerAnimationType type) {
-  return type != IconLayerAnimationType.none &&
-      type != IconLayerAnimationType.r2;
+  return type != IconLayerAnimationType.none;
+}
+
+double _r2TwinkleFract(double v) => v - v.floorToDouble();
+
+/// Unitless hash in [0, 1); shared by R2 twinkle phase (matches app faux shimmer).
+double r2TwinkleHash21(double x, double y) {
+  var p3x = _r2TwinkleFract(x * 0.1031);
+  var p3y = _r2TwinkleFract(y * 0.1031);
+  var p3z = _r2TwinkleFract(x * 0.1031);
+  final dot = p3x * (p3y + 33.33) + p3y * (p3z + 33.33) + p3z * (p3x + 33.33);
+  p3x += dot;
+  p3y += dot;
+  p3z += dot;
+  return _r2TwinkleFract((p3x + p3y) * p3z);
+}
+
+/// Stable per-cell phase offset in [0, 1) for R2 twinkle.
+///
+/// [assemblyLayerSeed] is [iconAssemblyLayerSeed] for the icon and animated layer.
+/// [cellX] / [cellY] are integer pixel coordinates in the layer shape bounds
+/// (one logical pixel per grid cell at paint).
+double r2TwinklePhaseOffset(
+  int assemblyLayerSeed,
+  int layerIndex,
+  int cellX,
+  int cellY,
+) {
+  final mix = assemblyLayerSeed +
+      layerIndex * 131 +
+      cellX * 977 +
+      cellY * 7919;
+  return r2TwinkleHash21(mix.toDouble(), (mix >> 3).toDouble());
+}
+
+/// Brightness in [0, 1]: 1 = full warm base, 0 = dimmest (black lerp endpoint).
+double r2TwinkleBrightness(Duration elapsed, double phaseOffset) {
+  final t = elapsed.inMilliseconds / r2TwinklePeriodMs;
+  final wave = math.sin(2 * math.pi * (t + phaseOffset));
+  return 0.5 + 0.5 * wave;
+}
+
+/// Dim warm ink toward black using one shared sine sample per cell.
+int r2TwinkleArgb(int baseArgb, Duration elapsed, double phaseOffset) {
+  final brightness = r2TwinkleBrightness(elapsed, phaseOffset);
+  final a = (baseArgb >> 24) & 0xFF;
+  final r = (((baseArgb >> 16) & 0xFF) * brightness).round().clamp(0, 255);
+  final g = (((baseArgb >> 8) & 0xFF) * brightness).round().clamp(0, 255);
+  final b = ((baseArgb & 0xFF) * brightness).round().clamp(0, 255);
+  return (a << 24) | (r << 16) | (g << 8) | b;
 }
 
 /// Resolves which types [applySingleRandomLayerAnimation] may pick.

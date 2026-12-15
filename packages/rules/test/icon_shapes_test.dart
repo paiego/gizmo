@@ -168,14 +168,14 @@ void main() {
     expect(aligned.layers[2].animation.type, IconLayerAnimationType.shimmer);
   });
 
-  test('iconSnapshotHasPaintAnimation is false for r2-only snapshots', () {
+  test('iconSnapshotHasPaintAnimation is true for r2-only snapshots', () {
     final snapshot = _iconSnapshotWithAnimationOn(1, IconLayerAnimationType.r2);
     expect(
       iconSnapshotHasPaintAnimation(
         snapshot,
         enabledPool: [IconLayerAnimationType.r2],
       ),
-      isFalse,
+      isTrue,
     );
   });
 
