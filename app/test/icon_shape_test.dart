@@ -354,6 +354,102 @@ void main() {
     );
   });
 
+  test('r2 fill outer edge cells twinkle partially', () {
+    const pentagon = IconShape(
+      kind: IconShapeKind.pentagon,
+      radius: 28,
+      rotation: 0,
+      color: ColorId.red,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    final outer = shapePath(pentagon);
+    final inkMask = outer;
+    final bounds = outer.getBounds();
+    Rect? edgeCell;
+    for (var y = bounds.top; y < bounds.bottom; y += 1) {
+      for (var x = bounds.left; x < bounds.right; x += 1) {
+        final cell = Rect.fromLTWH(x, y, 1, 1);
+        final center = cell.center;
+        if (!inkMask.contains(center)) continue;
+        if (!inkMask.contains(cell.topLeft)) {
+          edgeCell = cell;
+          break;
+        }
+      }
+      if (edgeCell != null) break;
+    }
+    expect(edgeCell, isNotNull);
+    expect(
+      r2TwinkleCellCoverage(
+        inkMaskPath: inkMask,
+        outerPath: outer,
+        rect: edgeCell!,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      inInclusiveRange(0.2, 0.8),
+    );
+    final coreCell = Rect.fromCenter(center: iconCenter, width: 3, height: 3);
+    expect(
+      r2TwinkleCellCoverage(
+        inkMaskPath: inkMask,
+        outerPath: outer,
+        rect: coreCell,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      1.0,
+    );
+  });
+
+  test('r2 fill rejects inner hole straddle like faux shimmer', () {
+    const outerShape = IconShape(
+      kind: IconShapeKind.octagon,
+      radius: 30,
+      rotation: 0,
+      color: ColorId.red,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    const inner = IconShape(
+      kind: IconShapeKind.circle,
+      radius: 14,
+      rotation: 0,
+      color: ColorId.blue,
+      paint: IconPaint.fill,
+      thickness: 0,
+      points: 0,
+    );
+    final outer = shapePath(outerShape);
+    final ringMask = iconLayerVisibleFillPath(outerShape, [inner]);
+    final straddle = Rect.fromCenter(
+      center: Offset(iconCenter.dx + 14.5, iconCenter.dy),
+      width: 3,
+      height: 3,
+    );
+    expect(
+      r2TwinkleCellCoverage(
+        inkMaskPath: ringMask,
+        outerPath: outer,
+        rect: straddle,
+        fillMask: true,
+        strokeHalf: 0,
+      ),
+      0,
+    );
+  });
+
+  test('r2 stroke band uses graded coverage not binary touch', () {
+    final path = Path()..addOval(Rect.fromCircle(center: const Offset(50, 50), radius: 20));
+    const interior = Rect.fromLTWH(45, 45, 10, 10);
+    const edge = Rect.fromLTWH(67, 45, 6, 6);
+    expect(r2TwinkleStrokeCellCoverage(path, interior, 3), 0);
+    expect(r2TwinkleStrokeCellCoverage(path, edge, 3), greaterThan(0));
+  });
+
   test('faux shimmer nested front fill occludes back-layer ink region', () {
     const back = IconShape(
       kind: IconShapeKind.octagon,
