@@ -350,6 +350,10 @@ class IconPainter extends CustomPainter {
         overlayOnBase: true,
       );
     } else if (isR2) {
+      final fillMask = shape.paint == IconPaint.fill &&
+          LayerMotion.still.drawFraction == null;
+      final basePath = fillMask ? shimmerInkMaskPath : drawPath;
+      canvas.drawPath(basePath, _paint(shape, scale, LayerMotion.still));
       _drawR2TwinkleGrid(
         canvas,
         shimmerInkMaskPath,
@@ -408,6 +412,8 @@ class IconPainter extends CustomPainter {
   }
 
   /// Per-pixel R2 twinkle: warm base dimmed by a shared 3s sine per cell phase.
+  ///
+  /// Caller paints an AA [basePath] under this grid (see R2 branch in [_drawLayer]).
   void _drawR2TwinkleGrid(
     Canvas canvas,
     Path inkMaskPath,
