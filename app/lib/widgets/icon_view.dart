@@ -350,10 +350,6 @@ class IconPainter extends CustomPainter {
         overlayOnBase: true,
       );
     } else if (isR2) {
-      final fillMask = shape.paint == IconPaint.fill &&
-          LayerMotion.still.drawFraction == null;
-      final basePath = fillMask ? shimmerInkMaskPath : drawPath;
-      canvas.drawPath(basePath, _paint(shape, scale, LayerMotion.still));
       _drawR2TwinkleGrid(
         canvas,
         shimmerInkMaskPath,
@@ -413,7 +409,7 @@ class IconPainter extends CustomPainter {
 
   /// Per-pixel R2 twinkle: warm base dimmed by a shared 3s sine per cell phase.
   ///
-  /// Caller paints an AA [basePath] under this grid (see R2 branch in [_drawLayer]).
+  /// Outer-edge and stroke-band cells use partial alpha (no static underpaint).
   void _drawR2TwinkleGrid(
     Canvas canvas,
     Path inkMaskPath,
@@ -421,7 +417,8 @@ class IconPainter extends CustomPainter {
     double scale, {
     required int layerIndex,
   }) {
-    final bounds = shapePath(shape).getBounds();
+    final outerPath = shapePath(shape);
+    final bounds = outerPath.getBounds();
     final base = _ink(shape, LayerMotion.still);
     final baseArgb = base.toARGB32();
     final w = bounds.width <= 0 ? 100.0 : bounds.width;
@@ -429,7 +426,7 @@ class IconPainter extends CustomPainter {
     const block = 1.0;
     final cols = (w / block).ceil();
     final rows = (h / block).ceil();
-    final cellPaint = Paint()..isAntiAlias = true;
+    final cellPaint = Paint();
     final left = bounds.left;
     final top = bounds.top;
     final seed = iconAssemblyLayerSeed(assembly, layerIndex);
@@ -444,18 +441,18 @@ class IconPainter extends CustomPainter {
         final rh = math.min(block, h - ly);
         if (rw <= 0 || rh <= 0) continue;
         final rect = Rect.fromLTWH(left + lx, top + ly, rw, rh);
-        if (!fauxShimmerCellReceivesInk(
+        final coverage = r2TwinkleCellCoverage(
           inkMaskPath: inkMaskPath,
+          outerPath: outerPath,
           rect: rect,
           fillMask: fillMask,
           strokeHalf: strokeHalf,
-        )) {
-          continue;
-        }
-        final phase = r2TwinklePhaseOffset(seed, layerIndex, col, row);
-        cellPaint.color = Color(
-          r2TwinkleArgb(baseArgb, elapsed, phase),
         );
+        if (coverage <= 0) continue;
+        final phase = r2TwinklePhaseOffset(seed, layerIndex, col, row);
+        final twinkle = Color(r2TwinkleArgb(baseArgb, elapsed, phase));
+        cellPaint.isAntiAlias = coverage < 1.0;
+        cellPaint.color = twinkle.withValues(alpha: twinkle.a * coverage);
         canvas.drawRect(rect, cellPaint);
       }
     }
@@ -829,6 +826,62 @@ const List<Offset> _fauxShimmerCellSampleOffsets = [
   Offset(0, 1),
   Offset(1, 1),
 ];
+
+/// Ink coverage for one R2 twinkle cell in [0, 1] (0 = skip).
+///
+/// Fill: full interior (5/5 ink samples). Sloped outer edges use partial ink
+/// sample coverage when a corner lies outside [outerPath]. Inner hole straddle
+/// cells (all samples inside [outerPath] but not all in ink) stay 0.
+@visibleForTesting
+double r2TwinkleCellCoverage({
+  required Path inkMaskPath,
+  required Path outerPath,
+  required Rect rect,
+  required bool fillMask,
+  required double strokeHalf,
+}) {
+  if (fillMask) {
+    var inkInside = 0;
+    var anyOutsideOuter = false;
+    for (final frac in _fauxShimmerCellSampleOffsets) {
+      final point = Offset(
+        rect.left + rect.width * frac.dx,
+        rect.top + rect.height * frac.dy,
+      );
+      if (!outerPath.contains(point)) anyOutsideOuter = true;
+      if (inkMaskPath.contains(point)) inkInside++;
+    }
+    if (inkInside == 0) return 0;
+    if (inkInside == _fauxShimmerCellSampleOffsets.length) return 1;
+    if (!anyOutsideOuter) return 0;
+    return inkInside / _fauxShimmerCellSampleOffsets.length;
+  }
+  return r2TwinkleStrokeCellCoverage(inkMaskPath, rect, strokeHalf);
+}
+
+@visibleForTesting
+double r2TwinkleStrokeCellCoverage(
+  Path path,
+  Rect rect,
+  double strokeHalf,
+) {
+  if (strokeHalf <= 0) return 0;
+  var best = 0.0;
+  for (final point in [
+    rect.center,
+    rect.topLeft,
+    rect.topRight,
+    rect.bottomLeft,
+    rect.bottomRight,
+  ]) {
+    final distance = _distanceToPath(path, point);
+    if (distance <= strokeHalf) {
+      final coverage = 1.0 - distance / strokeHalf;
+      if (coverage > best) best = coverage;
+    }
+  }
+  return best;
+}
 
 /// True when [rect] should receive faux shimmer where base ink for the layer
 /// would paint (respects even-odd holes and stroke distance).
